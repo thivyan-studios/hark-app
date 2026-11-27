@@ -1,5 +1,6 @@
 package com.thivyanstudios.hark.ui.theme
 
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -54,10 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -122,7 +119,6 @@ fun GlassFader(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val isDark = isAppInDarkTheme()
-    val hazeState = rememberHazeState()
 
     val currentValue by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onValueChange)
@@ -169,7 +165,6 @@ fun GlassFader(
     val notchColor = MaterialTheme.colorScheme.onSurface.copy(alpha = S.NotchAlpha)
     val fillColor = faderZoneColor(valueOf(shownFraction), primary, originValue, end, warnAbove)
 
-    val glassStyle = rememberThumbGlassStyle(S.ThumbBlurRadius, S.ThumbNoise) { frost }
     val rim = Brush.verticalGradient(
         listOf(Color.White.copy(alpha = S.RimTopAlpha), Color.White.copy(alpha = S.RimMidAlpha), fillColor.copy(alpha = 0.5f))
     )
@@ -243,7 +238,6 @@ fun GlassFader(
                 .fillMaxWidth()
                 .height(S.TrackHeight)
                 .clip(CircleShape)
-                .hazeSource(hazeState)
                 .drawBehind {
                     drawRect(trackColor)
                     val x0 = if (hasCentreOrigin) centreX(fractionOf(originValue)) else 0f
@@ -288,7 +282,8 @@ fun GlassFader(
                     spotColor = Color.Black.copy(alpha = 0.3f),
                 )
                 .clip(CircleShape)
-                .hazeBlur(input = HazeInput.Sources(hazeState), style = glassStyle)
+                // The thumb straddles the end of the fill, so it frosts a mix of fill and track
+                .background(thumbGlassColor(under = lerpColor(fillColor, trackColor, 0.5f), frost = frost))
                 .border(1.dp, rim, CircleShape)
         )
 

@@ -84,6 +84,16 @@ configure<ApplicationExtension> {
             // For builds from the MAIN branch
             buildConfigField("String", "BUILD_STATUS", "\"Stable-Release\"")
         }
+        // For judging speed and smoothness: built exactly like release (optimised, not debuggable,
+        // which makes Compose far faster than a debug build) but signed with the debug key, so it
+        // installs without your release keystore. Installs alongside HARK as a separate app.
+        //   ./gradlew installProfiling
+        create("profiling") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".profiling"
+            matchingFallbacks += "release"
+        }
         create("beta") {
             initWith(getByName("release"))
             matchingFallbacks += "release"

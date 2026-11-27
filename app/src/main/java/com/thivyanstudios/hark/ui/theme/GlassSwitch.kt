@@ -26,10 +26,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 
 // Overall footprint leaves room for the thumb to swell past the track when pressed
 private val ContainerWidth = 62.dp
@@ -59,7 +55,6 @@ fun GlassSwitch(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val isDark = isAppInDarkTheme()
-    val hazeState = rememberHazeState()
 
     val trackColor by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primary
@@ -87,7 +82,6 @@ fun GlassSwitch(
         label = "Frost",
     )
 
-    val glassStyle = rememberThumbGlassStyle(blurRadius = 6.dp, noise = 0.04f) { frost }
 
     // Bright rim on top fading down, like light catching the edge of glass
     val rim = Brush.verticalGradient(
@@ -113,7 +107,6 @@ fun GlassSwitch(
                 .offset(x = trackStart)
                 .size(TrackWidth, TrackHeight)
                 .clip(CircleShape)
-                .hazeSource(hazeState)
                 .background(trackColor)
         )
 
@@ -129,7 +122,7 @@ fun GlassSwitch(
                     spotColor = Color.Black.copy(alpha = 0.3f),
                 )
                 .clip(CircleShape)
-                .hazeBlur(input = HazeInput.Sources(hazeState), style = glassStyle)
+                .background(thumbGlassColor(under = trackColor, frost = frost))
                 .border(1.dp, rim, CircleShape)
         )
     }
