@@ -447,12 +447,14 @@ private fun BlurAppBehind() {
 private fun rememberCopyToClipboard(): (String) -> Unit {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    return remember(clipboard, context) {
+    // Read through Compose, so it updates if the language changes while the app is open
+    val copiedMessage = stringResource(R.string.copied_to_clipboard)
+    return remember(clipboard, context, copiedMessage) {
         { text: String ->
             clipboard.setText(AnnotatedString(text))
             // Android 13+ shows its own clipboard confirmation
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(context, context.getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
             }
         }
     }

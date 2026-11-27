@@ -1,13 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What Android's automatic backup may copy, on Android 11 and older.
+    (Android 12+ uses data_extraction_rules.xml instead; keep the two in step.)
+
+    Only HARK's settings are backed up. Listing an <include> means everything else is left out:
+      - the History database: people's saved conversations, which never leave the phone
+      - the speech model (~129 MB): far over Android's 25 MB backup limit, and re-downloadable
+      - the session log: temporary diagnostics, cleared every launch
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <include domain="file" path="datastore/" />
 </full-backup-content>

@@ -1,19 +1,29 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What Android may copy off the device, on Android 12 and newer.
+    (Android 11 and older use backup_rules.xml instead; keep the two in step.)
 -->
 <data-extraction-rules>
-    <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
-    </cloud-backup>
     <!--
-    <device-transfer>
-        <include .../>
-        <exclude .../>
-    </device-transfer>
+        Google Drive backup: settings only. Listing an <include> means everything else is left
+        out: the History database (people's saved conversations, which never leave the phone),
+        the ~129 MB speech model (over the 25 MB backup limit, and re-downloadable) and the
+        session log.
     -->
+    <cloud-backup>
+        <include domain="file" path="datastore/" />
+    </cloud-backup>
+
+    <!--
+        Moving to a new phone (cable or Wi-Fi transfer straight from the old phone, e.g. Samsung
+        Smart Switch): settings and History come along, as this goes directly between the
+        person's own devices and nothing is stored online. The speech model and log stay behind;
+        the model is downloaded again on the new phone.
+    -->
+    <device-transfer>
+        <include domain="file" path="datastore/" />
+        <include domain="database" path="hark_database" />
+        <include domain="database" path="hark_database-wal" />
+        <include domain="database" path="hark_database-shm" />
+    </device-transfer>
 </data-extraction-rules>
