@@ -110,4 +110,26 @@
     <!-- Errors -->
     <string name="error_stt_init_failed">STT Engine failed to initialize</string>
     <string name="error_audio_engine_fallback">High-performance audio engine unavailable. Using basic audio; live captions are off.</string>
+
+    <!-- First-launch welcome guide -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_welcome_title">Welcome to HARK</string>
+    <string name="onboarding_welcome_body">HARK turns your phone into a microphone for your hearing aids. Put it near the person you want to hear, tap the mic, and their voice streams straight to your ears.</string>
+    <string name="onboarding_connect_title">Connect Your Hearing Aids</string>
+    <string name="onboarding_connect_body">Pair your hearing aids in your phone\'s Bluetooth settings first. HARK streams to them as soon as they\'re connected.</string>
+    <string name="onboarding_headsets_switch">Use Other Headphones Too</string>
+    <string name="onboarding_headsets_hint">Bluetooth, wired or USB headphones and earbuds. You can change this later in Settings.</string>
+    <string name="onboarding_captions_title">Live Captions</string>
+    <string name="onboarding_captions_body">HARK can also show what\'s being said as text. It all happens on your phone, so nothing you hear is ever uploaded. Captions need a one-time download of about %1$d MB, best done on Wi-Fi.</string>
+    <string name="onboarding_captions_download">Download Captions</string>
+    <string name="onboarding_captions_downloading">Downloading… %1$d%%</string>
+    <string name="onboarding_captions_ready">Captions are ready</string>
+    <string name="onboarding_captions_later">You can also do this later in Settings.</string>
+
+    <!-- Stream page, while no captions model is installed -->
+    <string name="home_get_captions_title">Get Live Captions</string>
+    <string name="home_get_captions_body">Tap to download them in Settings</string>
 </resources>

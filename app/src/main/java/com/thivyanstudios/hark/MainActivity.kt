@@ -1,5 +1,8 @@
 package com.thivyanstudios.hark
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.lifecycle.lifecycleScope
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -90,11 +93,11 @@ class MainActivity : ComponentActivity() {
             }
         ) { mainViewModel.showPermissionsRequiredMessage(getString(R.string.permissions_required)) }
 
-        if (permissionManager.hasPermissions()) {
-            mainViewModel.setPermissionsHandled(true)
-            checkAndRequestBatteryOptimization()
-        } else {
-            permissionManager.requestPermissions()
+        // On a brand-new install the welcome guide comes first; the permission prompts follow
+        // when it's finished (see onOnboardingFinished), instead of popping up over it
+        lifecycleScope.launch {
+            val state = mainViewModel.uiState.first { !it.isLoading }
+            if (!state.showOnboarding) startPermissionFlow()
         }
 
         setContent {
@@ -127,10 +130,25 @@ class MainActivity : ComponentActivity() {
                     onToggleStreaming = { toggleStreaming() },
                     onClearTranscription = { mainViewModel.clearTranscription() },
                     onShareTranscription = { text -> shareTranscription(text) },
-                    onRequestBatteryOptimizationExemption = { requestBatteryOptimizationExemption() }
+                    onRequestBatteryOptimizationExemption = { requestBatteryOptimizationExemption() },
+                    onOnboardingFinished = { onOnboardingFinished() },
                 )
             }
         }
+    }
+
+    private fun startPermissionFlow() {
+        if (permissionManager.hasPermissions()) {
+            mainViewModel.setPermissionsHandled(true)
+            checkAndRequestBatteryOptimization()
+        } else {
+            permissionManager.requestPermissions()
+        }
+    }
+
+    private fun onOnboardingFinished() {
+        mainViewModel.completeOnboarding()
+        startPermissionFlow()
     }
 
     private fun requestBatteryOptimizationExemption() {

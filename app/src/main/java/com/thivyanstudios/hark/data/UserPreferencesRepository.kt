@@ -41,6 +41,7 @@ class UserPreferencesRepository @Inject constructor(
         val STT_THREADS = androidx.datastore.preferences.core.intPreferencesKey("whisper_threads")
         val TRANSCRIPTION_FONT_SIZE = floatPreferencesKey("transcription_font_size")
         val GLASS_TRANSLUCENCY = floatPreferencesKey("glass_translucency")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val SELECTED_MODEL_ID = androidx.datastore.preferences.core.stringPreferencesKey("selected_model_id")
     }
 
@@ -68,6 +69,12 @@ class UserPreferencesRepository @Inject constructor(
                 sttThreads = preferences[PreferenceKeys.STT_THREADS] ?: 4,
                 transcriptionFontSize = preferences[PreferenceKeys.TRANSCRIPTION_FONT_SIZE] ?: 22f,
                 glassTranslucency = preferences[PreferenceKeys.GLASS_TRANSLUCENCY] ?: 1f,
+                // People updating from before the guide existed already have saved settings,
+                // so they skip it; only a brand-new install (nothing saved yet) sees it. Once
+                // the guide appears it's recorded as not finished (markOnboardingStarted), so
+                // changing a setting inside the guide can't end it early.
+                onboardingCompleted = preferences[PreferenceKeys.ONBOARDING_COMPLETED]
+                    ?: preferences.asMap().isNotEmpty(),
                 selectedModelId = preferences[PreferenceKeys.SELECTED_MODEL_ID] ?: "zipformer-en-streaming"
             )
         }
@@ -118,6 +125,15 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setTranscriptionFontSize(size: Float) = update {
         it[PreferenceKeys.TRANSCRIPTION_FONT_SIZE] = size
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) = update {
+        it[PreferenceKeys.ONBOARDING_COMPLETED] = completed
+    }
+
+    /** The guide is on screen: record it as not finished yet (only if nothing's recorded). */
+    suspend fun markOnboardingStarted() = update {
+        if (it[PreferenceKeys.ONBOARDING_COMPLETED] == null) it[PreferenceKeys.ONBOARDING_COMPLETED] = false
     }
 
     suspend fun setGlassTranslucency(value: Float) = update {

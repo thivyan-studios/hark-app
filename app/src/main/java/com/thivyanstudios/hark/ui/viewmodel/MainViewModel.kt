@@ -100,7 +100,8 @@ class MainViewModel @Inject constructor(
                         isLoading = false,
                         isModelAvailable = isModelAvailable,
                         history = history,
-                        arePermissionsHandled = permissionsHandled
+                        arePermissionsHandled = permissionsHandled,
+                        showOnboarding = !prefs.onboardingCompleted,
                     )
                 }
             } else {
@@ -130,7 +131,8 @@ class MainViewModel @Inject constructor(
                         isLoading = false,
                         isModelAvailable = isModelAvailable,
                         history = history,
-                        arePermissionsHandled = permissionsHandled
+                        arePermissionsHandled = permissionsHandled,
+                        showOnboarding = !prefs.onboardingCompleted,
                     )
                 }
             }
@@ -200,6 +202,20 @@ class MainViewModel @Inject constructor(
     fun deleteAllHistory() {
         viewModelScope.launch {
             transcriptionRepository.deleteAll()
+        }
+    }
+
+    /** The welcome guide just appeared. */
+    fun onboardingShown() {
+        viewModelScope.launch {
+            userPreferencesRepository.markOnboardingStarted()
+        }
+    }
+
+    /** The welcome guide was finished or skipped: don't show it again. */
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            userPreferencesRepository.setOnboardingCompleted(true)
         }
     }
 

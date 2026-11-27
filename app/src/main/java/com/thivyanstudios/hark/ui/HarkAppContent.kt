@@ -1,11 +1,13 @@
 package com.thivyanstudios.hark.ui
 
+import com.thivyanstudios.hark.ui.screens.OnboardingScreen
 import com.thivyanstudios.hark.ui.theme.LocalGlassTranslucency
 import com.thivyanstudios.hark.ui.theme.LocalBackdropBlur
 import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.platform.LocalConfiguration
@@ -63,6 +65,7 @@ fun HarkAppContent(
     onClearTranscription: () -> Unit,
     onShareTranscription: (String) -> Unit,
     onRequestBatteryOptimizationExemption: () -> Unit,
+    onOnboardingFinished: () -> Unit,
 ) {
     val navController = rememberNavController()
     val navBackStackEntry = navController.currentBackStackEntryAsState().value
@@ -85,6 +88,23 @@ fun HarkAppContent(
     // page can't be swapped for another once it's on screen without visibly flashing.
     if (uiState.isLoading) return
 
+    // Brand-new install: the welcome guide comes before everything else
+    if (uiState.showOnboarding) {
+        LaunchedEffect(Unit) { mainViewModel.onboardingShown() }
+        val model = settingsState.availableModels.firstOrNull()
+        OnboardingScreen(
+            headsetsAllowed = settingsState.enableBluetoothHeadsetSupport,
+            onHeadsetsAllowedChange = settingsViewModel::setEnableBluetoothHeadsetSupport,
+            modelSizeMb = ((model?.totalSizeBytes ?: 0L) / 1_000_000L).toInt(),
+            isModelDownloaded = model != null && model.id in settingsState.downloadedModelIds,
+            downloadProgress = model?.let { settingsState.downloadProgress[it.id] },
+            onDownloadModel = { model?.let { settingsViewModel.downloadModel(it.id) } },
+            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+            onFinish = onOnboardingFinished,
+        )
+        return
+    }
+
     // Tablets open on Transcribe (the mic is already on screen beside it), or on Settings when
     // there's no speech model yet (that's where it's downloaded). Phones open on Stream.
     // Decided once: the start page must stay the same for the whole session.
@@ -97,15 +117,6 @@ fun HarkAppContent(
     }
     val currentRoute = navBackStackEntry?.destination?.route ?: startRoute
 
-    val homeScreen: @Composable () -> Unit = {
-        HomeScreen(
-            isStreaming = uiState.isStreaming,
-            onStreamButtonClick = onToggleStreaming,
-            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-            isModelAvailable = uiState.isModelAvailable
-        )
-    }
-
     val onNavigate: (String) -> Unit = { route ->
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -114,6 +125,16 @@ fun HarkAppContent(
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    val homeScreen: @Composable () -> Unit = {
+        HomeScreen(
+            isStreaming = uiState.isStreaming,
+            onStreamButtonClick = onToggleStreaming,
+            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+            isModelAvailable = uiState.isModelAvailable,
+            onGetCaptions = { onNavigate(Navigation.ROUTE_SETTINGS) },
+        )
     }
 
     // The pages reachable from the navbar. On tablets Home lives in its own pane instead.

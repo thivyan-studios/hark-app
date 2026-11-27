@@ -16,5 +16,7 @@ data class UserPreferences(
     val transcriptionFontSize: Float = 22f,
     // 1 = the full glass look (most see-through), 0 = solid panels
     val glassTranslucency: Float = 1f,
+    // Whether the first-launch welcome guide has been finished (or skipped)
+    val onboardingCompleted: Boolean = false,
     val selectedModelId: String = "ggml-base-q8_0"
 )

@@ -12,5 +12,7 @@ data class MainUiState(
     val isLoading: Boolean = true,
     val isModelAvailable: Boolean = false,
     val history: List<com.thivyanstudios.hark.data.local.TranscriptionEntity> = emptyList(),
-    val arePermissionsHandled: Boolean = false
+    val arePermissionsHandled: Boolean = false,
+    // True on a brand-new install until the welcome guide is finished
+    val showOnboarding: Boolean = false,
 )

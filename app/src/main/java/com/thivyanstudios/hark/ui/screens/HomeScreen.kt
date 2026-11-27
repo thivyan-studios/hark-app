@@ -1,5 +1,8 @@
 package com.thivyanstudios.hark.ui.screens
 
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.offset
@@ -62,7 +65,9 @@ fun HomeScreen(
     isStreaming: Boolean,
     onStreamButtonClick: () -> Unit,
     hapticFeedbackEnabled: Boolean,
-    isModelAvailable: Boolean
+    isModelAvailable: Boolean,
+    /** Opens Settings, where the captions model is downloaded. */
+    onGetCaptions: () -> Unit = {},
 ) {
     var isButtonEnabled by remember { mutableStateOf(true) }
     
@@ -193,6 +198,44 @@ fun HomeScreen(
         // M3 Styled Activity Chip at the bottom
         val navigationBarsPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         
+        // No captions model yet: point people to where they get it
+        if (!isModelAvailable) {
+            Surface(
+                onClick = onGetCaptions,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 110.dp + navigationBarsPadding, start = 24.dp, end = 24.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 2.dp,
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.ClosedCaption,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.home_get_captions_title),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.home_get_captions_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
         if (isStreaming && isModelAvailable) {
             Surface(
                 modifier = Modifier
