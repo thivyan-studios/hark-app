@@ -1,0 +1,62 @@
+# Checks every push and pull request still builds, passes the unit tests and passes lint.
+# Runs on GitHub's computers, so it costs you nothing locally.
+# Results: the Actions tab on GitHub, and a ✓ or ✗ next to each commit.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+# A newer push to the same branch cancels the run that's still going for the older one
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # Gradle itself needs a Java to start; the project's own Java 21 (JetBrains) is then
+      # fetched automatically from gradle/gradle-daemon-jvm.properties
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Caches Gradle's downloads between runs, so later runs are much faster
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Debug build only: the release build needs your signing key, which never goes to GitHub.
+      # The Android SDK pieces this project needs (platform, NDK, CMake) download automatically.
+      - name: Build the app
+        run: ./gradlew assembleDebug
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Run lint
+        run: ./gradlew lintDebug
+
+      # If anything failed, keep the reports so you can see why
+      - name: Save test and lint reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          retention-days: 14
