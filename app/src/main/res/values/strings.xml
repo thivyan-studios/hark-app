@@ -132,4 +132,9 @@
     <!-- Top of Settings, while no captions model is installed -->
     <string name="settings_get_captions_title">Get Live Captions</string>
     <string name="settings_get_captions_body">Tap to download them (about %1$d MB)</string>
+
+    <!-- Open source licences -->
+    <string name="licences_title">Open Source Licences</string>
+    <string name="licences_close">Close</string>
+    <string name="licences_intro">HARK is built with these open source projects. Tap one to read its licence.</string>
 </resources>

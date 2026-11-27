@@ -105,6 +105,7 @@ fun SettingsScreen(
     val haptic = LocalHapticFeedback.current
     val uiState by settingsViewModel.uiState.collectAsState()
     var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showLicences by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var modelToDelete by remember { mutableStateOf<SherpaModel?>(null) }
 
@@ -139,6 +140,10 @@ fun SettingsScreen(
             shape = RoundedCornerShape(28.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
+    }
+
+    if (showLicences) {
+        LicencesDialog(onDismiss = { showLicences = false })
     }
 
     if (showPrivacyDialog) {
@@ -459,7 +464,16 @@ fun SettingsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    TextButton(onClick = { showLicences = true }) {
+                        Text(
+                            text = stringResource(R.string.licences_title),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
 
                     Text(
                         text = uiState.versionName,

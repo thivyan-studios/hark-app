@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.androidx.room)
+    alias(libs.plugins.aboutlibraries)
 }
 
 // Read version properties
@@ -32,6 +33,17 @@ val enableAsan = project.findProperty("enableAsan") == "true"
 // (and later test) the migrations that keep people's History when the layout changes.
 room {
     schemaDirectory("$projectDir/schemas")
+}
+
+// Open source licences: at build time the AboutLibraries plugin reads the licence each library
+// publishes about itself, and bundles them for the Settings → Open Source Licences screen.
+// Nothing is written by hand: the list is only what the libraries themselves supply.
+aboutLibraries {
+    collect {
+        // Where a library's published details only link to its source code, also read the
+        // licence file from that project's own GitHub repository
+        fetchRemoteLicense = true
+    }
 }
 
 configure<ApplicationExtension> {
@@ -181,6 +193,7 @@ dependencies {
 
     // Splash Screen
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.aboutlibraries.compose.m3)
     
     // Networking
     implementation(libs.okhttp)
