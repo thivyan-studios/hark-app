@@ -1,5 +1,8 @@
 package com.thivyanstudios.hark.ui.screens
 
+import androidx.compose.material3.Surface
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedVisibility
 import kotlin.math.roundToInt
@@ -214,6 +217,17 @@ fun SettingsScreen(
                 ) {
                     // Clears the 32dp top fade so the first header isn't washed out
                     Spacer(modifier = Modifier.height(36.dp))
+
+                    // Until captions are downloaded, offer them right at the top
+                    val captionsModel = uiState.availableModels.firstOrNull()
+                    if (captionsModel != null && captionsModel.id !in uiState.downloadedModelIds) {
+                        GetCaptionsBubble(
+                            sizeMb = (captionsModel.totalSizeBytes / 1_000_000L).toInt(),
+                            downloadProgress = uiState.downloadProgress[captionsModel.id],
+                            onDownload = { settingsViewModel.downloadModel(captionsModel.id) },
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
 
                     // Section: Experience
                     SettingsGroup(title = stringResource(R.string.settings_section_experience)) {
@@ -556,3 +570,49 @@ private fun formatGain(value: Float): String = when {
     value < -0.01f -> formatOneDecimal(value)
     else -> "0"
 }
+
+/**
+ * Shown at the top of Settings until the captions model is downloaded: tap to download it
+ * here, with progress. Disappears once captions are ready.
+ */
+@Composable
+private fun GetCaptionsBubble(sizeMb: Int, downloadProgress: Float?, onDownload: () -> Unit) {
+    val downloading = downloadProgress != null
+    Surface(
+        onClick = onDownload,
+        enabled = !downloading,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ClosedCaption, contentDescription = null)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_get_captions_title),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = if (downloading) {
+                            stringResource(R.string.onboarding_captions_downloading, ((downloadProgress ?: 0f) * 100).roundToInt())
+                        } else {
+                            stringResource(R.string.settings_get_captions_body, sizeMb)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            if (downloading) {
+                Spacer(modifier = Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { (downloadProgress ?: 0f).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+

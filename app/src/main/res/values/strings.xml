@@ -129,7 +129,7 @@
     <string name="onboarding_captions_ready">Captions are ready</string>
     <string name="onboarding_captions_later">You can also do this later in Settings.</string>
 
-    <!-- Stream page, while no captions model is installed -->
-    <string name="home_get_captions_title">Get Live Captions</string>
-    <string name="home_get_captions_body">Tap to download them in Settings</string>
+    <!-- Top of Settings, while no captions model is installed -->
+    <string name="settings_get_captions_title">Get Live Captions</string>
+    <string name="settings_get_captions_body">Tap to download them (about %1$d MB)</string>
 </resources>

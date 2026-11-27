@@ -1,5 +1,8 @@
 package com.thivyanstudios.hark.ui.screens
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.BadgedBox
 import com.thivyanstudios.hark.ui.theme.glassRim
 import com.thivyanstudios.hark.ui.theme.rememberPanelGlassStyle
 import androidx.compose.animation.animateColorAsState
@@ -130,7 +133,9 @@ fun BottomNavBar(
                     labelResId = R.string.nav_settings,
                     selected = currentRoute == Navigation.ROUTE_SETTINGS,
                     onClick = { onNavigate(Navigation.ROUTE_SETTINGS) },
-                    hapticFeedbackEnabled = hapticFeedbackEnabled
+                    hapticFeedbackEnabled = hapticFeedbackEnabled,
+                    // Live captions haven't been downloaded yet; the bubble in Settings offers them
+                    showBadge = !isModelAvailable,
                 )
             }
         }
@@ -145,7 +150,9 @@ fun AnimatedNavigationBarItem(
     labelResId: Int,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    hapticFeedbackEnabled: Boolean
+    hapticFeedbackEnabled: Boolean,
+    // A small dot on the icon, like an app's notification badge
+    showBadge: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -199,8 +206,8 @@ fun AnimatedNavigationBarItem(
             // M3 Active Indicator Pill around the Icon
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(indicatorColor)
+                    // Drawn rather than clipped, so the badge dot can sit over the pill's edge
+                    .background(indicatorColor, RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .graphicsLayer {
                         scaleX = pressScale
@@ -208,12 +215,14 @@ fun AnimatedNavigationBarItem(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = stringResource(labelResId),
-                    tint = iconColor,
-                    modifier = Modifier.size(24.dp)
-                )
+                BadgedBox(badge = { if (showBadge) NavBadgeDot() }) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = stringResource(labelResId),
+                        tint = iconColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -225,4 +234,21 @@ fun AnimatedNavigationBarItem(
             )
         }
     }
+}
+
+/**
+ * Material You style badge: a dot in the theme's accent colour (so it follows the wallpaper
+ * colours on Android 12+), with a ring in the navbar's colour that cuts it out from the icon.
+ */
+@Composable
+private fun NavBadgeDot() {
+    Box(
+        modifier = Modifier
+            // Out to the icon's top-right corner, so it doesn't cover the icon itself
+            .offset(x = 4.dp, y = (-4).dp)
+            .size(12.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape)
+            .padding(2.dp)
+            .background(MaterialTheme.colorScheme.primary, CircleShape)
+    )
 }

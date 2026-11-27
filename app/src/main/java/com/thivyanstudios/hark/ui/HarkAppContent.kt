@@ -133,7 +133,6 @@ fun HarkAppContent(
             onStreamButtonClick = onToggleStreaming,
             hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
             isModelAvailable = uiState.isModelAvailable,
-            onGetCaptions = { onNavigate(Navigation.ROUTE_SETTINGS) },
         )
     }
 
