@@ -2,6 +2,7 @@ package com.thivyanstudios.hark.di
 
 import android.content.Context
 import androidx.room.Room
+import com.thivyanstudios.hark.data.local.HarkMigrations
 import com.thivyanstudios.hark.data.local.HarkDatabase
 import com.thivyanstudios.hark.data.local.TranscriptionDao
 import dagger.Module
@@ -22,7 +23,9 @@ object DatabaseModule {
             context,
             HarkDatabase::class.java,
             "hark_database"
-        ).build()
+        )
+            .addMigrations(*HarkMigrations.ALL)
+            .build()
     }
 
     @Provides

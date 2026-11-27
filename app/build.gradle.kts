@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
 }
 
 // Read version properties
@@ -25,6 +26,13 @@ val appVersionCode = versionProperties.getProperty("APP_VERSION_CODE", "1").toIn
 val appVersionName: String = versionProperties.getProperty("APP_VERSION_NAME", "0.1.0")
 
 val enableAsan = project.findProperty("enableAsan") == "true"
+
+// Room writes a snapshot of the History database's layout to app/schemas/ on every build.
+// Commit those files: they're the record of each database version, which Room needs to check
+// (and later test) the migrations that keep people's History when the layout changes.
+room {
+    schemaDirectory("$projectDir/schemas")
+}
 
 configure<ApplicationExtension> {
     namespace = "com.thivyanstudios.hark"
