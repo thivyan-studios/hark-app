@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -38,6 +40,12 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -61,10 +69,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,6 +114,11 @@ fun HistoryScreen(
     // Id of the transcript open in the editor (saveable so rotation keeps it open)
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editingItem = history.firstOrNull { it.id == editingId }
+    var query by rememberSaveable { mutableStateOf("") }
+    val searchWords = remember(query) { searchWords(query) }
+    val shown = remember(history, searchWords) {
+        if (searchWords.isEmpty()) history else history.filter { matchesAll(it.text, searchWords) }
+    }
     val copy = rememberCopyToClipboard()
 
     if (showDeleteAllDialog) {
@@ -203,19 +222,31 @@ fun HistoryScreen(
                     )
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeSource(hazeState),
-                    // Room to scroll the last card clear of the pill and navbar
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 220.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    items(history, key = { it.id }) { item ->
-                        HistoryItem(
-                            item = item,
-                            onOpen = { editingId = item.id },
-                        )
+                Column(Modifier.fillMaxSize()) {
+                    HistorySearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
+                    )
+                    if (shown.isEmpty()) {
+                        NoSearchResults(query)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(hazeState),
+                            // Room to scroll the last card clear of the pill and navbar
+                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 220.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            items(shown, key = { it.id }) { item ->
+                                HistoryItem(
+                                    item = item,
+                                    searchWords = searchWords,
+                                    onOpen = { editingId = item.id },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -223,7 +254,8 @@ fun HistoryScreen(
             // Floating glass Delete all, in the same spot as Transcribe's action pill
             val navigationBarsPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             AnimatedVisibility(
-                visible = history.isNotEmpty(),
+                // Hidden while searching, so it can't look like it only deletes the results
+                visible = history.isNotEmpty() && searchWords.isEmpty(),
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier = Modifier
@@ -248,6 +280,7 @@ fun HistoryScreen(
 fun HistoryItem(
     item: TranscriptionEntity,
     onOpen: () -> Unit,
+    searchWords: List<String> = emptyList(),
 ) {
     // Solid card, matching the blocks in Settings
     val shape = RoundedCornerShape(20.dp)
@@ -273,8 +306,12 @@ fun HistoryItem(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val highlight = MaterialTheme.colorScheme.primary
+        val preview = remember(item.text, searchWords, highlight) {
+            highlightMatches(previewText(item.text, searchWords), searchWords, highlight)
+        }
         Text(
-            text = item.text,
+            text = preview,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 5,
             overflow = TextOverflow.Ellipsis,
@@ -283,6 +320,112 @@ fun HistoryItem(
         )
     }
 }
+
+/** The search box above the list. Filters as you type. */
+@Composable
+private fun HistorySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = LocalFocusManager.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier.fillMaxWidth(),
+        placeholder = { Text(stringResource(R.string.history_search_hint)) },
+        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.history_search_clear))
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        ),
+    )
+}
+
+@Composable
+private fun NoSearchResults(query: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 64.dp, start = 32.dp, end = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            Icons.Rounded.SearchOff,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.history_search_no_results, query.trim()),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        )
+    }
+}
+
+// --- Search matching ---
+
+/** The words typed into search, lower-cased. Every one has to appear in a transcript. */
+internal fun searchWords(query: String): List<String> =
+    query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.distinct()
+
+internal fun matchesAll(text: String, words: List<String>): Boolean {
+    val lower = text.lowercase()
+    return words.all { lower.contains(it) }
+}
+
+/**
+ * The card shows the first few lines. When the first match is further in, start the preview
+ * just before it (at a word boundary) so the match is visible.
+ */
+internal fun previewText(text: String, words: List<String>): String {
+    if (words.isEmpty()) return text
+    val lower = text.lowercase()
+    val first = words.mapNotNull { w -> lower.indexOf(w).takeIf { it >= 0 } }.minOrNull() ?: return text
+    if (first < PREVIEW_LEAD_CHARS * 3) return text
+    val start = text.lastIndexOf(' ', first - PREVIEW_LEAD_CHARS).let { if (it < 0) 0 else it + 1 }
+    return "…" + text.substring(start)
+}
+
+/** Bold, tinted matches, so it's clear why each transcript is in the results. */
+private fun highlightMatches(text: String, words: List<String>, color: Color): AnnotatedString {
+    if (words.isEmpty()) return AnnotatedString(text)
+    val lower = text.lowercase()
+    val ranges = words.flatMap { w ->
+        generateSequence(lower.indexOf(w).takeIf { it >= 0 }) { i -> lower.indexOf(w, i + w.length).takeIf { it >= 0 } }
+            .map { it until it + w.length }
+            .toList()
+    }.sortedBy { it.first }
+    return buildAnnotatedString {
+        var pos = 0
+        for (r in ranges) {
+            if (r.last < pos) continue // inside a match already highlighted
+            val from = maxOf(r.first, pos)
+            append(text.substring(pos, from))
+            withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold, background = color.copy(alpha = 0.15f))) {
+                append(text.substring(from, r.last + 1))
+            }
+            pos = r.last + 1
+        }
+        append(text.substring(pos))
+    }
+}
+
+private const val PREVIEW_LEAD_CHARS = 40
 
 @Composable
 private fun DateChip(timestamp: Long) {

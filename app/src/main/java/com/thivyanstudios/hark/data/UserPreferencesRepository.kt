@@ -80,69 +80,27 @@ class UserPreferencesRepository @Inject constructor(
         }
         .flowOn(ioDispatcher)
 
-    suspend fun setHapticFeedbackEnabled(isEnabled: Boolean) = update {
-        it[PreferenceKeys.HAPTIC_FEEDBACK_ENABLED] = isEnabled
-    }
-
-    suspend fun setKeepScreenOn(isEnabled: Boolean) = update {
-        it[PreferenceKeys.KEEP_SCREEN_ON] = isEnabled
-    }
-
-    suspend fun setEnableBluetoothHeadsetSupport(isEnabled: Boolean) = update {
-        it[PreferenceKeys.ENABLE_BLUETOOTH_HEADSET_SUPPORT] = isEnabled
-    }
-
-    suspend fun setMicrophoneGain(gain: Float) = update {
-        it[PreferenceKeys.MICROPHONE_GAIN] = gain
-    }
-
-    suspend fun setNoiseSuppressionEnabled(isEnabled: Boolean) = update {
-        it[PreferenceKeys.NOISE_SUPPRESSION_ENABLED] = isEnabled
-    }
-    
-    suspend fun setDynamicsProcessingEnabled(isEnabled: Boolean) = update {
-        it[PreferenceKeys.DYNAMICS_PROCESSING_ENABLED] = isEnabled
-    }
-
-    suspend fun setTrebleBoostEnabled(isEnabled: Boolean) = update {
-        it[PreferenceKeys.TREBLE_BOOST_ENABLED] = isEnabled
-    }
-
-    suspend fun setBypassBluetoothChecks(isEnabled: Boolean) = update {
-        it[PreferenceKeys.BYPASS_BLUETOOTH_CHECKS] = isEnabled
-    }
-
-    suspend fun setTranscriptModeEnabled(isEnabled: Boolean) = update {
-        it[PreferenceKeys.TRANSCRIPT_MODE_ENABLED] = isEnabled
-    }
-
-    suspend fun setSttThreads(threads: Int) = update {
-        it[PreferenceKeys.STT_THREADS] = threads
-    }
-
-
-
-
-    suspend fun setTranscriptionFontSize(size: Float) = update {
-        it[PreferenceKeys.TRANSCRIPTION_FONT_SIZE] = size
-    }
-
-    suspend fun setOnboardingCompleted(completed: Boolean) = update {
-        it[PreferenceKeys.ONBOARDING_COMPLETED] = completed
-    }
+    suspend fun setHapticFeedbackEnabled(isEnabled: Boolean) = set(PreferenceKeys.HAPTIC_FEEDBACK_ENABLED, isEnabled)
+    suspend fun setKeepScreenOn(isEnabled: Boolean) = set(PreferenceKeys.KEEP_SCREEN_ON, isEnabled)
+    suspend fun setEnableBluetoothHeadsetSupport(isEnabled: Boolean) = set(PreferenceKeys.ENABLE_BLUETOOTH_HEADSET_SUPPORT, isEnabled)
+    suspend fun setMicrophoneGain(gain: Float) = set(PreferenceKeys.MICROPHONE_GAIN, gain)
+    suspend fun setNoiseSuppressionEnabled(isEnabled: Boolean) = set(PreferenceKeys.NOISE_SUPPRESSION_ENABLED, isEnabled)
+    suspend fun setDynamicsProcessingEnabled(isEnabled: Boolean) = set(PreferenceKeys.DYNAMICS_PROCESSING_ENABLED, isEnabled)
+    suspend fun setTrebleBoostEnabled(isEnabled: Boolean) = set(PreferenceKeys.TREBLE_BOOST_ENABLED, isEnabled)
+    suspend fun setBypassBluetoothChecks(isEnabled: Boolean) = set(PreferenceKeys.BYPASS_BLUETOOTH_CHECKS, isEnabled)
+    suspend fun setTranscriptModeEnabled(isEnabled: Boolean) = set(PreferenceKeys.TRANSCRIPT_MODE_ENABLED, isEnabled)
+    suspend fun setSttThreads(threads: Int) = set(PreferenceKeys.STT_THREADS, threads)
+    suspend fun setTranscriptionFontSize(size: Float) = set(PreferenceKeys.TRANSCRIPTION_FONT_SIZE, size)
+    suspend fun setGlassTranslucency(value: Float) = set(PreferenceKeys.GLASS_TRANSLUCENCY, value.coerceIn(0f, 1f))
+    suspend fun setSelectedModelId(id: String) = set(PreferenceKeys.SELECTED_MODEL_ID, id)
+    suspend fun setOnboardingCompleted(completed: Boolean) = set(PreferenceKeys.ONBOARDING_COMPLETED, completed)
 
     /** The guide is on screen: record it as not finished yet (only if nothing's recorded). */
     suspend fun markOnboardingStarted() = update {
         if (it[PreferenceKeys.ONBOARDING_COMPLETED] == null) it[PreferenceKeys.ONBOARDING_COMPLETED] = false
     }
 
-    suspend fun setGlassTranslucency(value: Float) = update {
-        it[PreferenceKeys.GLASS_TRANSLUCENCY] = value.coerceIn(0f, 1f)
-    }
-
-    suspend fun setSelectedModelId(id: String) = update {
-        it[PreferenceKeys.SELECTED_MODEL_ID] = id
-    }
+    private suspend fun <T> set(key: Preferences.Key<T>, value: T) = update { it[key] = value }
 
     private suspend fun update(action: (MutablePreferences) -> Unit) {
         try {

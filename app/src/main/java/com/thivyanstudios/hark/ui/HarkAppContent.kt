@@ -10,6 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -141,7 +144,11 @@ fun HarkAppContent(
         NavHost(
             navController = navController,
             startDestination = startRoute,
-            modifier = modifier.hazeSource(hazeState)
+            modifier = modifier.hazeSource(hazeState),
+            // Back crossfades like switching tabs. Navigation's own Back animation shrinks the
+            // page into the centre, and newer Android plays it for the navbar Back button too.
+            predictivePopEnterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+            predictivePopExitTransition = { fadeOut(tween(PAGE_FADE_MS)) },
         ) {
             if (!isTablet) {
                 composable(Navigation.ROUTE_HOME) { homeScreen() }
@@ -241,3 +248,6 @@ fun HarkAppContent(
         }
     }
 }
+
+/** Navigation's standard page crossfade length. */
+private const val PAGE_FADE_MS = 700

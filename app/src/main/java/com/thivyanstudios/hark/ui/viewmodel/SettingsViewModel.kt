@@ -184,85 +184,24 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState()
     )
 
-    fun setHapticFeedbackEnabled(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setHapticFeedbackEnabled(isEnabled)
-        }
-    }
+    // --- Settings: each one saves straight to the repository ---
 
-    fun setKeepScreenOn(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setKeepScreenOn(isEnabled)
-        }
-    }
+    fun setHapticFeedbackEnabled(isEnabled: Boolean) = save { setHapticFeedbackEnabled(isEnabled) }
+    fun setKeepScreenOn(isEnabled: Boolean) = save { setKeepScreenOn(isEnabled) }
+    fun setEnableBluetoothHeadsetSupport(isEnabled: Boolean) = save { setEnableBluetoothHeadsetSupport(isEnabled) }
+    fun setMicrophoneGain(gain: Float) = save { setMicrophoneGain(gain) }
+    fun setNoiseSuppressionEnabled(isEnabled: Boolean) = save { setNoiseSuppressionEnabled(isEnabled) }
+    fun setDynamicsProcessingEnabled(isEnabled: Boolean) = save { setDynamicsProcessingEnabled(isEnabled) }
+    fun setTrebleBoostEnabled(isEnabled: Boolean) = save { setTrebleBoostEnabled(isEnabled) }
+    fun setBypassBluetoothChecks(isEnabled: Boolean) = save { setBypassBluetoothChecks(isEnabled) }
+    fun setTranscriptModeEnabled(isEnabled: Boolean) = save { setTranscriptModeEnabled(isEnabled) }
+    fun setSttThreads(threads: Int) = save { setSttThreads(threads) }
+    fun setTranscriptionFontSize(size: Float) = save { setTranscriptionFontSize(size) }
+    fun setGlassTranslucency(value: Float) = save { setGlassTranslucency(value) }
+    fun setSelectedModel(modelId: String) = save { setSelectedModelId(modelId) }
 
-    fun setEnableBluetoothHeadsetSupport(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setEnableBluetoothHeadsetSupport(isEnabled)
-        }
-    }
-
-    fun setMicrophoneGain(gain: Float) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setMicrophoneGain(gain)
-        }
-    }
-
-    fun setNoiseSuppressionEnabled(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setNoiseSuppressionEnabled(isEnabled)
-        }
-    }
-    
-    fun setDynamicsProcessingEnabled(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setDynamicsProcessingEnabled(isEnabled)
-        }
-    }
-
-    fun setTrebleBoostEnabled(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setTrebleBoostEnabled(isEnabled)
-        }
-    }
-
-    fun setBypassBluetoothChecks(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setBypassBluetoothChecks(isEnabled)
-        }
-    }
-
-    fun setTranscriptModeEnabled(isEnabled: Boolean) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setTranscriptModeEnabled(isEnabled)
-        }
-    }
-
-    fun setSttThreads(threads: Int) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setSttThreads(threads)
-        }
-    }
-
-
-
-
-    fun setTranscriptionFontSize(size: Float) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setTranscriptionFontSize(size)
-        }
-    }
-
-    fun setGlassTranslucency(value: Float) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setGlassTranslucency(value)
-        }
-    }
-
-    fun setSelectedModel(modelId: String) {
-        viewModelScope.launch(ioDispatcher) {
-            userPreferencesRepository.setSelectedModelId(modelId)
-        }
+    private fun save(change: suspend UserPreferencesRepository.() -> Unit) {
+        viewModelScope.launch(ioDispatcher) { userPreferencesRepository.change() }
     }
 
     fun downloadModel(modelId: String) {
