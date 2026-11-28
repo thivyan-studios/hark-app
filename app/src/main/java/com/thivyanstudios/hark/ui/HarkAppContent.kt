@@ -13,6 +13,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.thivyanstudios.hark.ui.screens.placedWhile
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -81,6 +84,8 @@ fun HarkAppContent(
     // Blurred while a glass dialog (e.g. the transcript editor) is open over the app
     var backdropBlurred by remember { mutableStateOf(false) }
     val backdropBlurRadius by animateDpAsState(if (backdropBlurred) 20.dp else 0.dp, label = "BackdropBlur")
+    // History's search field takes the navbar's place while it's open
+    var historySearching by remember { mutableStateOf(false) }
 
     // Tablets (shortest side >= 600dp, in either orientation) get Home and the other
     // pages side by side. Phones keep the single-screen layout.
@@ -172,6 +177,7 @@ fun HarkAppContent(
                     onShare = onShareTranscription,
                     onEdit = { id, text -> mainViewModel.updateHistoryItem(id, text) },
                     hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                    onSearchingChange = { historySearching = it },
                 )
             }
             composable(Navigation.ROUTE_SETTINGS) {
@@ -216,15 +222,16 @@ fun HarkAppContent(
                         pages(Modifier.fillMaxSize())
                         // With no transcription model, Settings is the only page, so no navbar is needed
                         if (uiState.isModelAvailable) {
-                            BottomNavBar(
-                                currentRoute = currentRoute,
-                                onNavigate = onNavigate,
-                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                                isModelAvailable = uiState.isModelAvailable,
-                                hazeState = hazeState,
-                                showStreamTab = false,
-                                modifier = Modifier.align(Alignment.BottomCenter)
-                            )
+                            NavBarVisibility(visible = { !historySearching }, modifier = Modifier.align(Alignment.BottomCenter)) {
+                                BottomNavBar(
+                                    currentRoute = currentRoute,
+                                    onNavigate = onNavigate,
+                                    hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                                    isModelAvailable = uiState.isModelAvailable,
+                                    hazeState = hazeState,
+                                    showStreamTab = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -235,19 +242,44 @@ fun HarkAppContent(
                         .padding(innerPadding)
                 ) {
                     pages(Modifier.fillMaxSize())
-                    BottomNavBar(
-                        currentRoute = currentRoute,
-                        onNavigate = onNavigate,
-                        hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                        isModelAvailable = uiState.isModelAvailable,
-                        hazeState = hazeState,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
+                    NavBarVisibility(visible = { !historySearching }, modifier = Modifier.align(Alignment.BottomCenter)) {
+                        BottomNavBar(
+                            currentRoute = currentRoute,
+                            onNavigate = onNavigate,
+                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                            isModelAvailable = uiState.isModelAvailable,
+                            hazeState = hazeState,
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+/**
+ * Slides the navbar down out of sight (and back up) when a page needs its spot. The navbar
+ * stays built while hidden and only moves, so hiding and showing it rebuilds nothing.
+ */
+@Composable
+private fun NavBarVisibility(visible: () -> Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    // Read here, not by the caller, so toggling it only touches the navbar
+    val hidden = animateFloatAsState(
+        targetValue = if (visible()) 0f else 1f,
+        animationSpec = tween(NAVBAR_SLIDE_MS),
+        label = "NavBarHidden",
+    )
+    Box(
+        modifier = modifier
+            .placedWhile { hidden.value < 1f }
+            .graphicsLayer {
+                translationY = size.height * hidden.value
+                alpha = 1f - hidden.value
+            }
+    ) { content() }
+}
+
+private const val NAVBAR_SLIDE_MS = 250
 
 /** Navigation's standard page crossfade length. */
 private const val PAGE_FADE_MS = 700

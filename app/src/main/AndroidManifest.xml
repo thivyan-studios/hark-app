@@ -30,6 +30,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Hark.Starting"
             tools:ignore="LockedOrientationActivity">
             <intent-filter>
