@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BatteryAlert
-import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.FilterList
@@ -325,15 +324,6 @@ fun SettingsScreen(
                             hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
                         )
 
-                        SettingsSwitchRow(
-                            text = stringResource(R.string.settings_bypass_bluetooth_checks),
-                            icon = Icons.Default.Bluetooth,
-                            checked = uiState.bypassBluetoothChecks,
-                            onCheckedChange = settingsViewModel::setBypassBluetoothChecks,
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                            enabled = uiState.isDeveloperOptionsEnabled
-                        )
-
                         if (!uiState.isBatteryOptimizationIgnored) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 4.dp),
@@ -438,6 +428,10 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    // Section: Development. Only debug builds have it: the code and its text live in
+                    // src/debug, and other builds get an empty stand-in from src/nonDebug.
+                    DevelopmentSettings(uiState = uiState, settingsViewModel = settingsViewModel)
 
                     Spacer(modifier = Modifier.height(16.dp))
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text for Settings → Development, which only debug builds have. Kept here so other
+     builds don't carry it. -->
+<resources>
+    <string name="settings_section_development">Development</string>
+    <string name="settings_bypass_bluetooth_checks">Bypass Bluetooth Checks</string>
+    <string name="debug_add_samples">Add sample transcripts</string>
+    <string name="debug_samples_added">Added %1$d sample transcripts to History</string>
+</resources>

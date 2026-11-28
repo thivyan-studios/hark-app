@@ -14,6 +14,9 @@ interface TranscriptionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTranscription(transcription: TranscriptionEntity)
 
+    @Insert
+    suspend fun insertAll(transcriptions: List<TranscriptionEntity>)
+
     @Query("DELETE FROM transcriptions")
     suspend fun deleteAll()
     

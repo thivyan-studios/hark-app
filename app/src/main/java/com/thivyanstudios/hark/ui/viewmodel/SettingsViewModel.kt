@@ -18,6 +18,7 @@ import com.thivyanstudios.hark.BuildConfig
 import com.thivyanstudios.hark.R
 import com.thivyanstudios.hark.audio.AudioEngine
 import com.thivyanstudios.hark.audio.model.AudioEngineEvent
+import com.thivyanstudios.hark.data.TranscriptionRepository
 import com.thivyanstudios.hark.data.UserPreferencesRepository
 import com.thivyanstudios.hark.data.STTModelManager
 import com.thivyanstudios.hark.di.IoDispatcher
@@ -46,6 +47,7 @@ class SettingsViewModel @Inject constructor(
     private val audioEngine: AudioEngine,
     private val application: Application,
     private val systemSettingsProvider: SystemSettingsProvider,
+    private val transcriptionRepository: TranscriptionRepository,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel(), DefaultLifecycleObserver {
 
@@ -225,6 +227,15 @@ class SettingsViewModel @Inject constructor(
     override fun onResume(owner: LifecycleOwner) {
         super.onResume(owner)
         _refreshBatteryTrigger.value = System.currentTimeMillis()
+    }
+
+    /** Debug builds only: adds sample transcripts to History, then reports how many. */
+    fun addSampleTranscripts(onAdded: (Int) -> Unit) {
+        if (!BuildConfig.DEBUG) return
+        viewModelScope.launch {
+            val count = kotlinx.coroutines.withContext(ioDispatcher) { transcriptionRepository.addSamples() }
+            onAdded(count)
+        }
     }
 
     fun generateAndShareLog() {

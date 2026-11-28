@@ -17,6 +17,13 @@ class TranscriptionRepository @Inject constructor(
         transcriptionDao.insertTranscription(TranscriptionEntity(text = text))
     }
 
+    /** Debug builds only: fills History with [SampleTranscripts] for testing. Returns how many. */
+    suspend fun addSamples(): Int {
+        val samples = SampleTranscripts.create()
+        transcriptionDao.insertAll(samples)
+        return samples.size
+    }
+
     suspend fun deleteAll() {
         transcriptionDao.deleteAll()
     }

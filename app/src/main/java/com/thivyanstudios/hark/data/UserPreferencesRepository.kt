@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import com.thivyanstudios.hark.BuildConfig
 import com.thivyanstudios.hark.data.model.UserPreferences
 import com.thivyanstudios.hark.di.IoDispatcher
 import com.thivyanstudios.hark.util.Constants
@@ -64,7 +65,10 @@ class UserPreferencesRepository @Inject constructor(
                 // Limiter defaults to ON: protects hearing from sudden loud sounds
                 dynamicsProcessingEnabled = preferences[PreferenceKeys.DYNAMICS_PROCESSING_ENABLED] ?: true,
                 trebleBoostEnabled = preferences[PreferenceKeys.TREBLE_BOOST_ENABLED] ?: false,
-                bypassBluetoothChecks = preferences[PreferenceKeys.BYPASS_BLUETOOTH_CHECKS] ?: false,
+                // A development setting: release builds don't show it and always treat it as off,
+                // even if it was switched on before it moved to the debug-only Development group
+                bypassBluetoothChecks = BuildConfig.DEBUG &&
+                    (preferences[PreferenceKeys.BYPASS_BLUETOOTH_CHECKS] ?: false),
                 transcriptModeEnabled = preferences[PreferenceKeys.TRANSCRIPT_MODE_ENABLED] ?: false,
                 sttThreads = preferences[PreferenceKeys.STT_THREADS] ?: 4,
                 transcriptionFontSize = preferences[PreferenceKeys.TRANSCRIPTION_FONT_SIZE] ?: 22f,

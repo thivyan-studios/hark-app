@@ -11,6 +11,7 @@ import app.cash.turbine.test
 import com.thivyanstudios.hark.audio.AudioEngine
 import com.thivyanstudios.hark.audio.model.AudioEngineEvent
 import com.thivyanstudios.hark.data.STTModelManager
+import com.thivyanstudios.hark.data.TranscriptionRepository
 import com.thivyanstudios.hark.data.UserPreferencesRepository
 import com.thivyanstudios.hark.data.model.UserPreferences
 import com.thivyanstudios.hark.util.SystemSettingsProvider
@@ -43,6 +44,7 @@ class SettingsViewModelTest {
     private lateinit var audioEngine: AudioEngine
     private lateinit var application: Application
     private lateinit var systemSettingsProvider: SystemSettingsProvider
+    private val transcriptionRepository: TranscriptionRepository = mock()
     private lateinit var contentResolver: ContentResolver
     private lateinit var powerManager: PowerManager
     private lateinit var viewModel: SettingsViewModel
@@ -93,6 +95,7 @@ class SettingsViewModelTest {
             audioEngine,
             application, 
             systemSettingsProvider,
+            transcriptionRepository,
             testDispatcher
         )
     }
@@ -129,6 +132,7 @@ class SettingsViewModelTest {
             audioEngine,
             application, 
             systemSettingsProvider,
+            transcriptionRepository,
             testDispatcher
         )
         

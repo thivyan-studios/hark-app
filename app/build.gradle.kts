@@ -130,6 +130,11 @@ configure<ApplicationExtension> {
                 resources.srcDirs("src/debug/asanResources")
             }
         }
+        // Debug-only screens (Settings → Development) live in src/debug; every other build gets
+        // the empty stand-ins in src/nonDebug, so none of that code or text ships
+        listOf("release", "profiling", "beta").forEach { buildType ->
+            getByName(buildType).kotlin.directories.add("src/nonDebug/java")
+        }
     }
 
     compileOptions {
