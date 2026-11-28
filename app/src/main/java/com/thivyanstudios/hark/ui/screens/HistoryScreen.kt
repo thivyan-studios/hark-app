@@ -72,6 +72,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -395,12 +396,13 @@ private fun localDate(timestamp: Long): LocalDate =
 @Composable
 private fun DayHeader(day: LocalDate) {
     val today = LocalDate.now()
+    val locale = currentLocale()
     val label = when {
         day == today -> stringResource(R.string.history_today)
         day == today.minusDays(1) -> stringResource(R.string.history_yesterday)
-        day.isAfter(today.minusDays(7)) -> day.format(DateTimeFormatter.ofPattern("EEEE", Locale.getDefault()))
-        day.year == today.year -> day.format(DateTimeFormatter.ofPattern("EEE d MMMM", Locale.getDefault()))
-        else -> day.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.getDefault()))
+        day.isAfter(today.minusDays(7)) -> day.format(DateTimeFormatter.ofPattern("EEEE", locale))
+        day.year == today.year -> day.format(DateTimeFormatter.ofPattern("EEE d MMMM", locale))
+        else -> day.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
     }
     Text(
         text = label,
@@ -638,10 +640,17 @@ private fun DateChip(timestamp: Long) = Chip(rememberFormatted(timestamp, "MMM d
 private fun TimeChip(timestamp: Long) = Chip(rememberFormatted(timestamp, "HH:mm"))
 
 @Composable
-private fun rememberFormatted(timestamp: Long, pattern: String): String = remember(timestamp, pattern) {
-    LocalDateTime.ofInstant(Instant.ofEpochMilli(timestamp), ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+private fun rememberFormatted(timestamp: Long, pattern: String): String {
+    val locale = currentLocale()
+    return remember(timestamp, pattern, locale) {
+        LocalDateTime.ofInstant(Instant.ofEpochMilli(timestamp), ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
 }
+
+/** The phone's language, read so that dates update if it's changed while HARK is open. */
+@Composable
+private fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
 
 @Composable
 private fun Chip(text: String) {
