@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -102,7 +101,7 @@ class SettingsViewModel @Inject constructor(
         }
 
         // Listen for audio engine events to update feature support
-        audioEngine.events.receiveAsFlow()
+        audioEngine.events
             .onEach { event ->
                 when (event) {
                     is AudioEngineEvent.NoiseSuppressorAvailability -> {

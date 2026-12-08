@@ -34,6 +34,10 @@ bool HarkAudioEngine::openStreamsLocked() {
     mPrevInput = 0.0f;
     mPrevOutput = 0.0f;
     mIsBuffering = true;
+    // The engine is reused from one session to the next, so the captions' level control
+    // starts from scratch each time too
+    mAgcEnvelope = 0.0005f;
+    mAgcGain = 1.0f;
 
     uint32_t fifoCapacity = std::max(static_cast<uint32_t>(mFramesPerBurst) * 16, static_cast<uint32_t>(4096));
     mFifoBuffer = std::make_unique<oboe::FifoBuffer>(sizeof(float), fifoCapacity);

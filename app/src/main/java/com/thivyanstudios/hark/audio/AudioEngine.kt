@@ -11,8 +11,8 @@ import com.thivyanstudios.hark.audio.stream.AudioStreamManager
 import com.thivyanstudios.hark.util.HarkLog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -29,8 +29,11 @@ class AudioEngine @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val audioProcessor: AudioProcessor,
     private val streamManager: AudioStreamManager,
-    val events: Channel<AudioEngineEvent>,
+    private val eventSink: MutableSharedFlow<AudioEngineEvent>,
 ) {
+    /** Which optional features work on this device, reported each time streaming starts. */
+    val events: SharedFlow<AudioEngineEvent> = eventSink.asSharedFlow()
+
     private val _isStreaming = MutableStateFlow(value = false)
     val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
 
@@ -38,7 +41,12 @@ class AudioEngine @Inject constructor(
     private var isNativeLibraryLoaded = false
     private var noiseSuppressor: NoiseSuppressor? = null
     
-    // Native handle to the C++ HarkAudioEngine instance
+    // Native handle to the C++ HarkAudioEngine instance. Created on the first start and kept
+    // for the life of the app: stop() only closes its streams. Deleting it on stop would let
+    // the transcription and level-meter loops (other threads, still running while a call
+    // pauses streaming) call into freed memory. Stopped, it holds no streams or buffers, and
+    // every native call on it is safe from any thread.
+    @Volatile
     private var nativeHandle: Long = 0
 
     private val _errorEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -70,7 +78,6 @@ class AudioEngine @Inject constructor(
             loadNativeLibrary()
         }
 
-        // Create native engine instance only when starting to avoid leaks and unnecessary resource usage
         if (isNativeLibraryLoaded && (nativeHandle == 0L)) {
             nativeHandle = nativeCreate()
         }
@@ -92,6 +99,9 @@ class AudioEngine @Inject constructor(
                     if (sessionId != -1) {
                         setupNoiseSuppressor(sessionId)
                     }
+                    eventSink.tryEmit(AudioEngineEvent.NoiseSuppressorAvailability(noiseSuppressor != null))
+                    // The limiter is HARK's own code, so it always works
+                    eventSink.tryEmit(AudioEngineEvent.DynamicsProcessingAvailability(true))
                 }
             } catch (_: UnsatisfiedLinkError) {
                 HarkLog.e(TAG, "Native start failed")
@@ -156,9 +166,6 @@ class AudioEngine @Inject constructor(
         if (isNativeLibraryLoaded && nativeHandle != 0L) {
             try {
                 nativeStop(nativeHandle)
-                // Explicitly delete native engine instance when stopping
-                nativeDelete(nativeHandle)
-                nativeHandle = 0
             } catch (_: UnsatisfiedLinkError) {
                 HarkLog.e(TAG, "Native stop failed")
             }
@@ -263,7 +270,6 @@ class AudioEngine @Inject constructor(
     // --- Native Definitions ---
 
     private external fun nativeCreate(): Long
-    private external fun nativeDelete(handle: Long)
     private external fun nativeStart(handle: Long, sampleRate: Int, framesPerBurst: Int): Boolean
     private external fun nativeStop(handle: Long)
     private external fun nativeSetMicrophoneGain(handle: Long, gain: Float)

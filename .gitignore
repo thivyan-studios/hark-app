@@ -48,6 +48,8 @@ output-metadata.json
 # Downloaded speech models (fetched by the app at runtime, far too big for git)
 *.onnx
 *.bin
+# ...except the small punctuation model bundled in the app's assets
+!app/src/main/assets/**/*.onnx
 
 # Fastlane / Ruby tooling
 Gemfile

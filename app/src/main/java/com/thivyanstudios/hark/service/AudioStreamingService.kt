@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -92,6 +91,8 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
     private var pausedByFocusLoss = false
     private var lastTranscriptModeEnabled: Boolean? = null
     private var lastSelectedModelId: String? = null
+    private var noiseSuppressionWanted = false
+    private var dynamicsProcessingWanted = false
 
     // Start/stop/pause/resume each do their engine work in a coroutine. Chaining them
     // guarantees they run in the order they were requested (e.g. a stop issued just
@@ -136,7 +137,7 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
             .onEach(::applyPreferences)
             .launchIn(serviceScope)
 
-        audioEngine.events.receiveAsFlow()
+        audioEngine.events
             .onEach(::reportUnsupportedEffect)
             .launchIn(serviceScope)
 
@@ -188,19 +189,24 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
 
         // Everything else applies live, mid-stream. Gain is stored in dB, the engine wants a multiplier.
         audioEngine.setMicrophoneGain(10.0.pow(prefs.microphoneGain / 20.0).toFloat())
+        noiseSuppressionWanted = prefs.noiseSuppressionEnabled
+        dynamicsProcessingWanted = prefs.dynamicsProcessingEnabled
         audioEngine.setNoiseSuppressionEnabled(prefs.noiseSuppressionEnabled)
         audioEngine.setDynamicsProcessingEnabled(prefs.dynamicsProcessingEnabled)
         audioEngine.setTrebleBoostEnabled(prefs.trebleBoostEnabled)
         audioEngine.setTranscriptModeEnabled(prefs.transcriptModeEnabled)
     }
 
+    // Only mentioned when the person has the feature switched on; otherwise it's just
+    // greyed out in Settings
     private fun reportUnsupportedEffect(event: AudioEngineEvent) {
+        if (!_isStreaming.value) return // an old event replayed when the service starts
         when (event) {
-            is AudioEngineEvent.NoiseSuppressorAvailability -> if (!event.isAvailable) {
+            is AudioEngineEvent.NoiseSuppressorAvailability -> if (!event.isAvailable && noiseSuppressionWanted) {
                 HarkLog.w(TAG, "Noise suppressor not available")
                 audioEngine.sendError(getString(R.string.noise_suppression_not_available))
             }
-            is AudioEngineEvent.DynamicsProcessingAvailability -> if (!event.isAvailable) {
+            is AudioEngineEvent.DynamicsProcessingAvailability -> if (!event.isAvailable && dynamicsProcessingWanted) {
                 HarkLog.w(TAG, "Dynamics processing not available")
                 audioEngine.sendError(getString(R.string.dynamics_processing_not_available))
             }

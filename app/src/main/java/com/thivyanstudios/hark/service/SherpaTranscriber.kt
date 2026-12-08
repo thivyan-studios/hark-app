@@ -1,6 +1,9 @@
 package com.thivyanstudios.hark.service
 
 import android.content.Context
+import com.k2fsa.sherpa.onnx.OnlinePunctuation
+import com.k2fsa.sherpa.onnx.OnlinePunctuationConfig
+import com.k2fsa.sherpa.onnx.OnlinePunctuationModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
@@ -11,7 +14,7 @@ import com.thivyanstudios.hark.data.STTModelManager
 import com.thivyanstudios.hark.data.UserPreferencesRepository
 import com.thivyanstudios.hark.di.IoDispatcher
 import com.thivyanstudios.hark.util.HarkLog
-import com.thivyanstudios.hark.util.TranscriptFormatter
+import com.thivyanstudios.hark.util.PunctuatedTranscript
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
@@ -41,11 +44,18 @@ class SherpaTranscriber @Inject constructor(
     /** Finished sentences plus the sentence currently being spoken. */
     val transcription: StateFlow<String> = _transcription.asStateFlow()
 
-    // Finished sentences only; the in-progress one is added on top for display
-    private val finishedSentences = StringBuilder()
-
     private var recognizer: OnlineRecognizer? = null
     private var stream: OnlineStream? = null
+
+    // Sherpa's punctuation model (bundled in the app's assets): adds punctuation and capitals
+    // to the speech model's bare upper-case words
+    private var punctuation: OnlinePunctuation? = null
+
+    // The punctuated transcript so far; created with the punctuation model in run()
+    private var transcript: PunctuatedTranscript? = null
+
+    // The last in-progress words shown, so unchanged words aren't punctuated again
+    private var lastPartialRaw = ""
 
     /**
      * Loads the selected speech model. Returns false (and captions stay off) if no model is
@@ -85,11 +95,31 @@ class SherpaTranscriber @Inject constructor(
 
             recognizer = OnlineRecognizer(null, config).also { stream = it.createStream() }
             HarkLog.i(TAG, "Sherpa-ONNX initialized successfully with model: ${model.id}")
-            true
         } catch (e: Exception) {
             HarkLog.e(TAG, "Failed to initialize Sherpa-ONNX", e)
             audioEngine.sendError(context.getString(R.string.error_stt_init_failed))
-            false
+            return@withContext false
+        }
+        loadPunctuation()
+        true
+    }
+
+    /**
+     * Loads the punctuation model, if it isn't loaded already. Captions don't depend on it:
+     * if it fails, they carry on with plain sentence casing instead.
+     */
+    private fun loadPunctuation() {
+        if (punctuation != null) return
+        try {
+            val punctuationConfig = OnlinePunctuationModelConfig(
+                cnnBilstm = "$PUNCTUATION_DIR/model.int8.onnx",
+                bpeVocab = "$PUNCTUATION_DIR/bpe.vocab",
+                numThreads = 1,
+            )
+            punctuation = OnlinePunctuation(context.assets, OnlinePunctuationConfig(punctuationConfig))
+            HarkLog.i(TAG, "Punctuation model loaded")
+        } catch (e: Exception) {
+            HarkLog.e(TAG, "Failed to load the punctuation model, captions will be unpunctuated", e)
         }
     }
 
@@ -100,9 +130,11 @@ class SherpaTranscriber @Inject constructor(
     suspend fun run(keepRunning: () -> Boolean) {
         val currentRecognizer = recognizer ?: return
         val currentStream = stream ?: return
+        val currentTranscript = PunctuatedTranscript(punctuation?.let { it::addPunctuation })
+        transcript = currentTranscript
 
         val audioBuffer = FloatArray(READ_SIZE)
-        finishedSentences.setLength(0)
+        lastPartialRaw = ""
 
         while (keepRunning()) {
             val read = audioEngine.readTranscriptionData(audioBuffer, 0, READ_SIZE)
@@ -117,10 +149,10 @@ class SherpaTranscriber @Inject constructor(
                     currentRecognizer.decode(currentStream)
                 }
 
-                showPartial(currentRecognizer.getResult(currentStream).text)
+                showPartial(currentRecognizer.getResult(currentStream).text, currentTranscript)
 
                 if (currentRecognizer.isEndpoint(currentStream)) {
-                    finishSentence(currentRecognizer.getResult(currentStream).text)
+                    finishPhrase(currentRecognizer.getResult(currentStream).text, currentTranscript)
                     currentRecognizer.reset(currentStream)
                 }
             }
@@ -128,34 +160,40 @@ class SherpaTranscriber @Inject constructor(
         }
     }
 
-    /** Shows the sentence still being spoken after the finished ones. */
-    private fun showPartial(rawText: String) {
-        if (rawText.isBlank()) return
-        val partial = TranscriptFormatter.partial(rawText)
-        // Spoken words only go to the log in debug builds: the log file can be shared for
-        // support, and must never contain users' conversations
-        if (BuildConfig.DEBUG) HarkLog.d(TAG, "Sherpa Partial Result: '$partial'")
-        val display = if (finishedSentences.isNotEmpty()) "$finishedSentences $partial" else partial
-        if (display != _transcription.value) _transcription.value = display
+    /** Shows the words still being spoken after the finished ones. */
+    private fun showPartial(rawText: String, transcript: PunctuatedTranscript) {
+        if (rawText.isBlank() || rawText == lastPartialRaw) return
+        lastPartialRaw = rawText
+        show(transcript.text(rawText))
     }
 
-    /** A pause ended the sentence: add it, with its full stop, to the finished text. */
-    private fun finishSentence(rawText: String) {
-        if (BuildConfig.DEBUG) {
-            HarkLog.i(TAG, "Sherpa Endpoint Detected. Final: '$rawText'")
-        } else {
+    /**
+     * A pause ended the phrase: it joins the finished text. Its punctuation can still change
+     * once the next phrase starts (the punctuation model decides a phrase's ending from what
+     * follows it).
+     */
+    private fun finishPhrase(rawText: String, transcript: PunctuatedTranscript) {
+        if (!BuildConfig.DEBUG) {
             HarkLog.i(TAG, "Sherpa endpoint detected (${rawText.split(' ').count { it.isNotBlank() }} words)")
         }
+        lastPartialRaw = ""
         if (rawText.isBlank()) return
-        if (finishedSentences.isNotEmpty()) finishedSentences.append(" ")
-        finishedSentences.append(TranscriptFormatter.sentence(rawText))
+        transcript.finishPhrase(rawText)
         // Show it straight away, rather than waiting for the next words to refresh the display
-        _transcription.value = finishedSentences.toString()
+        show(transcript.text())
+    }
+
+    private fun show(text: String) {
+        // Spoken words only go to the log in debug builds: the log file can be shared for
+        // support, and must never contain users' conversations
+        if (BuildConfig.DEBUG) HarkLog.d(TAG, "Transcript: '$text'")
+        if (text != _transcription.value) _transcription.value = text
     }
 
     /** Empties the transcript (Clear on the Transcribe screen, or when streaming stops). */
     fun clear() {
-        finishedSentences.setLength(0)
+        transcript?.clear()
+        lastPartialRaw = ""
         _transcription.value = ""
     }
 
@@ -164,11 +202,16 @@ class SherpaTranscriber @Inject constructor(
         recognizer?.release()
         recognizer = null
         stream = null
+        transcript = null
+        punctuation?.release()
+        punctuation = null
     }
 
     private companion object {
         const val TAG = "SherpaTranscriber"
         const val READ_SIZE = 1600 * 2 // up to 100 ms of audio per read
         const val LOOP_DELAY_MS = 30L // short, so captions keep up with speech
+        const val PUNCTUATION_DIR = "punctuation" // in app assets
+
     }
 }

@@ -8,7 +8,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import javax.inject.Singleton
 
 @Module
@@ -17,13 +18,16 @@ object AudioModule {
 
     @Provides
     @Singleton
-    fun provideAudioEventChannel(): Channel<AudioEngineEvent> {
-        return Channel(Channel.BUFFERED)
+    fun provideAudioEvents(): MutableSharedFlow<AudioEngineEvent> {
+        // Shared, so every listener (the service and Settings) sees every event; a Channel
+        // would hand each one to a single listener. Each start reports both features, so
+        // replaying the last two gives a listener that joins later the current support.
+        return MutableSharedFlow(replay = 2, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     }
 
     @Provides
     @Singleton
-    fun provideAudioProcessor(events: Channel<AudioEngineEvent>): AudioProcessor {
+    fun provideAudioProcessor(events: MutableSharedFlow<AudioEngineEvent>): AudioProcessor {
         return DefaultAudioProcessor(events)
     }
 

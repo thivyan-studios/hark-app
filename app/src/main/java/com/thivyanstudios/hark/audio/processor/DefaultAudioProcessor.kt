@@ -6,13 +6,13 @@ import com.thivyanstudios.hark.audio.model.AudioEngineEvent
 import com.thivyanstudios.hark.audio.model.AudioProcessingConfig
 import com.thivyanstudios.hark.audio.stream.AudioSink
 import com.thivyanstudios.hark.audio.stream.AudioSource
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * A simplified Java-based audio processor used only as a fallback 
  * if the high-performance Native (Oboe) engine fails to start.
  */
-class DefaultAudioProcessor(private val events: Channel<AudioEngineEvent>) : AudioProcessor {
+class DefaultAudioProcessor(private val events: MutableSharedFlow<AudioEngineEvent>) : AudioProcessor {
 
     @Volatile
     private var currentConfig = AudioProcessingConfig()
@@ -53,8 +53,8 @@ class DefaultAudioProcessor(private val events: Channel<AudioEngineEvent>) : Aud
 
     private fun setupAudioEffects() {
         // We notify the UI that hardware/native features are preferred
-        events.trySend(AudioEngineEvent.NoiseSuppressorAvailability(true))
-        events.trySend(AudioEngineEvent.DynamicsProcessingAvailability(true))
+        events.tryEmit(AudioEngineEvent.NoiseSuppressorAvailability(true))
+        events.tryEmit(AudioEngineEvent.DynamicsProcessingAvailability(true))
     }
 
     private fun applyGain(buffer: FloatArray, size: Int) {

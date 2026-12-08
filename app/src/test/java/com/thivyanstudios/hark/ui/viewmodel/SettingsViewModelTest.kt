@@ -17,7 +17,7 @@ import com.thivyanstudios.hark.data.model.UserPreferences
 import com.thivyanstudios.hark.util.SystemSettingsProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -50,7 +50,7 @@ class SettingsViewModelTest {
     private lateinit var viewModel: SettingsViewModel
 
     private val prefsFlow = MutableStateFlow(UserPreferences())
-    private val audioEngineEvents = Channel<AudioEngineEvent>(Channel.UNLIMITED)
+    private val audioEngineEvents = MutableSharedFlow<AudioEngineEvent>(replay = 2)
 
     @Before
     fun setup() {
@@ -144,10 +144,10 @@ class SettingsViewModelTest {
         viewModel.uiState.test {
             awaitItem() // initial
             
-            audioEngineEvents.send(AudioEngineEvent.NoiseSuppressorAvailability(false))
+            audioEngineEvents.emit(AudioEngineEvent.NoiseSuppressorAvailability(false))
             assertEquals(false, awaitItem().isNoiseSuppressionSupported)
 
-            audioEngineEvents.send(AudioEngineEvent.DynamicsProcessingAvailability(false))
+            audioEngineEvents.emit(AudioEngineEvent.DynamicsProcessingAvailability(false))
             assertEquals(false, awaitItem().isDynamicsProcessingSupported)
         }
     }

@@ -4,13 +4,8 @@
 extern "C"
 JNIEXPORT jlong JNICALL
 Java_com_thivyanstudios_hark_audio_AudioEngine_nativeCreate(JNIEnv *env, jobject thiz) {
+    // Never deleted: AudioEngine keeps one for the life of the app (see its nativeHandle)
     return reinterpret_cast<jlong>(new HarkAudioEngine());
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_com_thivyanstudios_hark_audio_AudioEngine_nativeDelete(JNIEnv *env, jobject thiz, jlong handle) {
-    delete reinterpret_cast<HarkAudioEngine *>(handle);
 }
 
 extern "C"
