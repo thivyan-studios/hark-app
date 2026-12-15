@@ -119,6 +119,7 @@
 
     <!-- Errors -->
     <string name="error_stt_init_failed">STT Engine failed to initialize</string>
+    <string name="error_model_download_failed">Couldn\'t download live captions. Check your internet connection and try again.</string>
     <string name="error_audio_engine_fallback">High-performance audio engine unavailable. Using basic audio; live captions are off.</string>
 
     <!-- First-launch welcome guide -->

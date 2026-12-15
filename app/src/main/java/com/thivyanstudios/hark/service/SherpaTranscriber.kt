@@ -11,7 +11,6 @@ import com.thivyanstudios.hark.data.STTModelManager
 import com.thivyanstudios.hark.data.UserPreferencesRepository
 import com.thivyanstudios.hark.di.IoDispatcher
 import com.thivyanstudios.hark.util.HarkLog
-import com.thivyanstudios.hark.util.BareTranscript
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
@@ -21,12 +20,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 import javax.inject.Inject
 
 /**
  * Live captions: loads the Sherpa-ONNX speech model, feeds it the mic audio from the native
- * engine's transcription buffer, and publishes the running transcript as bare
- * lower-case words, with no punctuation or capitals.
+ * engine's transcription buffer, and publishes the running transcript as the model
+ * outputs it, lower-cased just before it's shown. No punctuation or other formatting is added.
  *
  * The service decides *when* this runs; this class only knows *how* to transcribe.
  * Lifecycle: [prepare] → [run] (until told to stop) → [release].
@@ -45,8 +45,8 @@ class SherpaTranscriber @Inject constructor(
     private var recognizer: OnlineRecognizer? = null
     private var stream: OnlineStream? = null
 
-    // The transcript so far; created in run()
-    private var transcript: BareTranscript? = null
+    // Finished phrases (the speaker paused), each exactly as the model output it
+    private val finishedPhrases = mutableListOf<String>()
 
     // The last in-progress words shown, so unchanged words aren't shown again
     private var lastPartialRaw = ""
@@ -104,9 +104,7 @@ class SherpaTranscriber @Inject constructor(
     suspend fun run(keepRunning: () -> Boolean) {
         val currentRecognizer = recognizer ?: return
         val currentStream = stream ?: return
-        val currentTranscript = BareTranscript()
-        transcript = currentTranscript
-
+        synchronized(finishedPhrases) { finishedPhrases.clear() }
         val audioBuffer = FloatArray(READ_SIZE)
         lastPartialRaw = ""
 
@@ -123,10 +121,10 @@ class SherpaTranscriber @Inject constructor(
                     currentRecognizer.decode(currentStream)
                 }
 
-                showPartial(currentRecognizer.getResult(currentStream).text, currentTranscript)
+                showPartial(currentRecognizer.getResult(currentStream).text)
 
                 if (currentRecognizer.isEndpoint(currentStream)) {
-                    finishPhrase(currentRecognizer.getResult(currentStream).text, currentTranscript)
+                    finishPhrase(currentRecognizer.getResult(currentStream).text)
                     currentRecognizer.reset(currentStream)
                 }
             }
@@ -135,25 +133,32 @@ class SherpaTranscriber @Inject constructor(
     }
 
     /** Shows the words still being spoken after the finished ones. */
-    private fun showPartial(rawText: String, transcript: BareTranscript) {
+    private fun showPartial(rawText: String) {
         if (rawText.isBlank() || rawText == lastPartialRaw) return
         lastPartialRaw = rawText
-        show(transcript.text(rawText))
+        show(transcriptText(rawText))
     }
 
     /** A pause ended the phrase: it joins the finished text. */
-    private fun finishPhrase(rawText: String, transcript: BareTranscript) {
+    private fun finishPhrase(rawText: String) {
         if (!BuildConfig.DEBUG) {
             HarkLog.i(TAG, "Sherpa endpoint detected (${rawText.split(' ').count { it.isNotBlank() }} words)")
         }
         lastPartialRaw = ""
         if (rawText.isBlank()) return
-        transcript.finishPhrase(rawText)
+        synchronized(finishedPhrases) { finishedPhrases += rawText }
         // Show it straight away, rather than waiting for the next words to refresh the display
-        show(transcript.text())
+        show(transcriptText())
     }
 
-    private fun show(text: String) {
+    /** The finished phrases, then [partial] (words still being spoken), separated by spaces. */
+    private fun transcriptText(partial: String = ""): String = synchronized(finishedPhrases) {
+        (if (partial.isEmpty()) finishedPhrases else finishedPhrases + partial).joinToString(" ")
+    }
+
+    private fun show(rawText: String) {
+        // The model outputs upper-case words ("HOW ARE YOU"); show them lower case
+        val text = rawText.lowercase(Locale.ENGLISH)
         // Spoken words only go to the log in debug builds: the log file can be shared for
         // support, and must never contain users' conversations
         if (BuildConfig.DEBUG) HarkLog.d(TAG, "Transcript: '$text'")
@@ -162,7 +167,7 @@ class SherpaTranscriber @Inject constructor(
 
     /** Empties the transcript (Clear on the Transcribe screen, or when streaming stops). */
     fun clear() {
-        transcript?.clear()
+        synchronized(finishedPhrases) { finishedPhrases.clear() }
         lastPartialRaw = ""
         _transcription.value = ""
     }
@@ -172,7 +177,6 @@ class SherpaTranscriber @Inject constructor(
         recognizer?.release()
         recognizer = null
         stream = null
-        transcript = null
     }
 
     private companion object {

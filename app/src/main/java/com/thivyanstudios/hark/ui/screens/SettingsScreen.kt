@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +26,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BatteryAlert
@@ -212,270 +212,295 @@ fun SettingsScreen(
             // slider and switch already in place. Drawing it earlier showed the defaults first, and
             // the sliders visibly sprang to the saved values.
             AnimatedVisibility(visible = uiState.isLoaded, enter = fadeIn()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
+                // Lazy, so opening Settings only builds the sections on screen; the rest are
+                // built as they scroll into view. Building the whole page at once held up the
+                // first frame noticeably.
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Clears the 32dp top fade so the first header isn't washed out
-                    Spacer(modifier = Modifier.height(36.dp))
+                    item(key = "top") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // Clears the 32dp top fade so the first header isn't washed out
+                            Spacer(modifier = Modifier.height(36.dp))
 
-                    // Until captions are downloaded, offer them right at the top
-                    val captionsModel = uiState.availableModels.firstOrNull()
-                    if (captionsModel != null && captionsModel.id !in uiState.downloadedModelIds) {
-                        GetCaptionsBubble(
-                            sizeMb = (captionsModel.totalSizeBytes / 1_000_000L).toInt(),
-                            downloadProgress = uiState.downloadProgress[captionsModel.id],
-                            onDownload = { settingsViewModel.downloadModel(captionsModel.id) },
-                        )
-                        Spacer(modifier = Modifier.height(24.dp))
+                            // Until captions are downloaded, offer them right at the top
+                            val captionsModel = uiState.availableModels.firstOrNull()
+                            if (captionsModel != null && captionsModel.id !in uiState.downloadedModelIds) {
+                                GetCaptionsBubble(
+                                    sizeMb = (captionsModel.totalSizeBytes / 1_000_000L).toInt(),
+                                    downloadProgress = uiState.downloadProgress[captionsModel.id],
+                                    onDownload = { settingsViewModel.downloadModel(captionsModel.id) },
+                                )
+                                Spacer(modifier = Modifier.height(24.dp))
+                            }
+                        }
                     }
 
-                    // Section: Experience
-                    SettingsGroup(title = stringResource(R.string.settings_section_experience)) {
-                        SettingsSwitchRow(
-                            text = stringResource(R.string.settings_haptic_feedback),
-                            icon = Icons.Default.Vibration,
-                            checked = uiState.hapticFeedbackEnabled,
-                            onCheckedChange = settingsViewModel::setHapticFeedbackEnabled,
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
-                        )
-
-                        SettingsSwitchRow(
-                            text = stringResource(R.string.settings_keep_screen_on),
-                            icon = Icons.Default.Lightbulb,
-                            checked = uiState.keepScreenOn,
-                            onCheckedChange = settingsViewModel::setKeepScreenOn,
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
-                        )
-
-                        // Right end (100%) is the full glass look; sliding left makes it more solid.
-                        // Saved on every step so the whole app updates live while you drag.
-                        SettingsSliderRow(
-                            icon = Icons.Default.Opacity,
-                            label = stringResource(R.string.settings_glass_translucency),
-                            value = uiState.glassTranslucency,
-                            onValueChange = settingsViewModel::setGlassTranslucency,
-                            onValueChangeFinished = {},
-                            valueRange = 0f..1f,
-                            valueLabel = { "${(it * 100).roundToInt()}%" },
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                            step = 0.1f,
-                        )
-                    }
-
-                    // Section: Audio
-                    SettingsGroup(title = stringResource(R.string.settings_section_audio_engine)) {
-                        SettingsSwitchRow(
-                            text = stringResource(R.string.settings_noise_suppression),
-                            icon = Icons.Default.FilterList,
-                            checked = uiState.noiseSuppressionEnabled,
-                            onCheckedChange = settingsViewModel::setNoiseSuppressionEnabled,
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                            enabled = uiState.isNoiseSuppressionSupported
-                        )
-
-                        SettingsSwitchRow(
-                            text = stringResource(R.string.settings_dynamics_processing),
-                            icon = Icons.Default.GraphicEq,
-                            checked = uiState.dynamicsProcessingEnabled,
-                            onCheckedChange = settingsViewModel::setDynamicsProcessingEnabled,
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                            enabled = uiState.isDynamicsProcessingSupported
-                        )
-
-                        SettingsSwitchRow(
-                            text = stringResource(R.string.settings_treble_boost),
-                            icon = Icons.Default.RecordVoiceOver,
-                            checked = uiState.trebleBoostEnabled,
-                            onCheckedChange = settingsViewModel::setTrebleBoostEnabled,
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Microphone Gain Slider
-                        var gainValue by remember(uiState.microphoneGain) { mutableFloatStateOf(uiState.microphoneGain) }
-                        SettingsSliderRow(
-                            icon = Icons.Default.Mic,
-                            label = stringResource(R.string.settings_microphone_gain),
-                            value = gainValue,
-                            onValueChange = { gainValue = it },
-                            onValueChangeFinished = { settingsViewModel.setMicrophoneGain(gainValue) },
-                            valueRange = Constants.Preferences.MIN_MIC_GAIN..Constants.Preferences.MAX_MIC_GAIN,
-                            valueLabel = { stringResource(R.string.gain_db_format, formatGain(it)) },
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                            step = 1f,
-                            origin = Constants.Preferences.DEFAULT_GAIN,
-                            warnAbove = GAIN_WARNING_DB,
-                            warningText = stringResource(R.string.gain_loud_warning),
-                        )
-                    }
-
-                    // Section: Connectivity
-                    SettingsGroup(title = stringResource(R.string.settings_section_connectivity)) {
-                        SettingsSwitchRow(
-                            text = stringResource(R.string.settings_enable_bluetooth_headset_support),
-                            icon = Icons.Default.BluetoothAudio,
-                            checked = uiState.enableBluetoothHeadsetSupport,
-                            onCheckedChange = settingsViewModel::setEnableBluetoothHeadsetSupport,
-                            hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
-                        )
-
-                        if (!uiState.isBatteryOptimizationIgnored) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    item(key = "experience") {
+                        // Section: Experience
+                        SettingsGroup(title = stringResource(R.string.settings_section_experience)) {
+                            SettingsSwitchRow(
+                                text = stringResource(R.string.settings_haptic_feedback),
+                                icon = Icons.Default.Vibration,
+                                checked = uiState.hapticFeedbackEnabled,
+                                onCheckedChange = settingsViewModel::setHapticFeedbackEnabled,
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
                             )
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onRequestBatteryOptimizationExemption() }
-                                    .padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.BatteryAlert,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    modifier = Modifier.size(24.dp)
+                            SettingsSwitchRow(
+                                text = stringResource(R.string.settings_keep_screen_on),
+                                icon = Icons.Default.Lightbulb,
+                                checked = uiState.keepScreenOn,
+                                onCheckedChange = settingsViewModel::setKeepScreenOn,
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
+                            )
+
+                            // Right end (100%) is the full glass look; sliding left makes it more solid.
+                            // Saved on every step so the whole app updates live while you drag.
+                            SettingsSliderRow(
+                                icon = Icons.Default.Opacity,
+                                label = stringResource(R.string.settings_glass_translucency),
+                                value = uiState.glassTranslucency,
+                                onValueChange = settingsViewModel::setGlassTranslucency,
+                                onValueChangeFinished = {},
+                                valueRange = 0f..1f,
+                                valueLabel = { "${(it * 100).roundToInt()}%" },
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                                step = 0.1f,
+                            )
+                        }
+                    }
+
+                    item(key = "audio") {
+                        // Section: Audio
+                        SettingsGroup(title = stringResource(R.string.settings_section_audio_engine)) {
+                            SettingsSwitchRow(
+                                text = stringResource(R.string.settings_noise_suppression),
+                                icon = Icons.Default.FilterList,
+                                checked = uiState.noiseSuppressionEnabled,
+                                onCheckedChange = settingsViewModel::setNoiseSuppressionEnabled,
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                                enabled = uiState.isNoiseSuppressionSupported
+                            )
+
+                            SettingsSwitchRow(
+                                text = stringResource(R.string.settings_dynamics_processing),
+                                icon = Icons.Default.GraphicEq,
+                                checked = uiState.dynamicsProcessingEnabled,
+                                onCheckedChange = settingsViewModel::setDynamicsProcessingEnabled,
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                                enabled = uiState.isDynamicsProcessingSupported
+                            )
+
+                            SettingsSwitchRow(
+                                text = stringResource(R.string.settings_treble_boost),
+                                icon = Icons.Default.RecordVoiceOver,
+                                checked = uiState.trebleBoostEnabled,
+                                onCheckedChange = settingsViewModel::setTrebleBoostEnabled,
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Microphone Gain Slider
+                            var gainValue by remember(uiState.microphoneGain) { mutableFloatStateOf(uiState.microphoneGain) }
+                            SettingsSliderRow(
+                                icon = Icons.Default.Mic,
+                                label = stringResource(R.string.settings_microphone_gain),
+                                value = gainValue,
+                                onValueChange = { gainValue = it },
+                                onValueChangeFinished = { settingsViewModel.setMicrophoneGain(gainValue) },
+                                valueRange = Constants.Preferences.MIN_MIC_GAIN..Constants.Preferences.MAX_MIC_GAIN,
+                                valueLabel = { stringResource(R.string.gain_db_format, formatGain(it)) },
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                                step = 1f,
+                                origin = Constants.Preferences.DEFAULT_GAIN,
+                                warnAbove = GAIN_WARNING_DB,
+                                warningText = stringResource(R.string.gain_loud_warning),
+                            )
+                        }
+                    }
+
+                    item(key = "connectivity") {
+                        // Section: Connectivity
+                        SettingsGroup(title = stringResource(R.string.settings_section_connectivity)) {
+                            SettingsSwitchRow(
+                                text = stringResource(R.string.settings_enable_bluetooth_headset_support),
+                                icon = Icons.Default.BluetoothAudio,
+                                checked = uiState.enableBluetoothHeadsetSupport,
+                                onCheckedChange = settingsViewModel::setEnableBluetoothHeadsetSupport,
+                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
+                            )
+
+                            if (!uiState.isBatteryOptimizationIgnored) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                 )
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Text(
-                                    text = stringResource(R.string.settings_disable_battery_optimization),
-                                    style = MaterialTheme.typography.bodyLarge
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onRequestBatteryOptimizationExemption() }
+                                        .padding(vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.BatteryAlert,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_disable_battery_optimization),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "stt") {
+                        // Section: Sherpa-ONNX STT Engine
+                        SettingsGroup(
+                            title = stringResource(R.string.settings_section_stt_engine),
+                            badge = { BetaBadge() }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_transcription_models),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 8.dp)
+                            )
+
+                            uiState.availableModels.forEach { model ->
+                                SherpaModelItem(
+                                    model = model,
+                                    isSelected = uiState.selectedModelId == model.id,
+                                    isDownloaded = uiState.downloadedModelIds.contains(model.id),
+                                    downloadProgress = uiState.downloadProgress[model.id],
+                                    onSelect = { settingsViewModel.setSelectedModel(model.id) },
+                                    onDownload = { settingsViewModel.downloadModel(model.id) },
+                                    onDelete = {
+                                        modelToDelete = model
+                                        showDeleteDialog = true
+                                    },
+                                    hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
+                                )
+                            }
+
+                            if (uiState.downloadedModelIds.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                SettingsSwitchRow(
+                                    text = stringResource(R.string.settings_transcript_mode),
+                                    icon = Icons.Default.SpeakerNotesOff,
+                                    checked = uiState.transcriptModeEnabled,
+                                    onCheckedChange = settingsViewModel::setTranscriptModeEnabled,
+                                    hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
+                                )
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                // Font Size Slider
+                                val fontSizeFormat = stringResource(R.string.font_size_sp_format)
+                                var fontSizeValue by remember(uiState.transcriptionFontSize) { mutableFloatStateOf(uiState.transcriptionFontSize) }
+                                SettingsSliderRow(
+                                    icon = Icons.Default.FormatSize,
+                                    label = stringResource(R.string.settings_font_size),
+                                    value = fontSizeValue,
+                                    onValueChange = { fontSizeValue = it },
+                                    onValueChangeFinished = { settingsViewModel.setTranscriptionFontSize(fontSizeValue) },
+                                    valueRange = 14f..48f,
+                                    valueLabel = { fontSizeFormat.format(it.toInt()) },
+                                    hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                                    step = 2f,
+                                )
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                // Thread Count Slider
+                                SettingsSliderRow(
+                                    icon = Icons.Default.Memory,
+                                    label = stringResource(R.string.settings_cpu_threads),
+                                    value = uiState.sttThreads.toFloat(),
+                                    onValueChange = { settingsViewModel.setSttThreads(it.toInt()) },
+                                    onValueChangeFinished = {},
+                                    valueRange = 1f..8f,
+                                    valueLabel = { "${it.toInt()}" },
+                                    hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
+                                    step = 1f,
+                                    modifier = Modifier.padding(vertical = 8.dp),
                                 )
                             }
                         }
                     }
 
-                    // Section: Sherpa-ONNX STT Engine
-                    SettingsGroup(
-                        title = stringResource(R.string.settings_section_stt_engine),
-                        badge = { BetaBadge() }
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_transcription_models),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 8.dp)
-                        )
+                    item(key = "development") {
+                        // Section: Development. Only debug builds have it: the code and its text live in
+                        // src/debug, and other builds get an empty stand-in from src/nonDebug.
+                        DevelopmentSettings(uiState = uiState, settingsViewModel = settingsViewModel)
+                    }
 
-                        uiState.availableModels.forEach { model ->
-                            SherpaModelItem(
-                                model = model,
-                                isSelected = uiState.selectedModelId == model.id,
-                                isDownloaded = uiState.downloadedModelIds.contains(model.id),
-                                downloadProgress = uiState.downloadProgress[model.id],
-                                onSelect = { settingsViewModel.setSelectedModel(model.id) },
-                                onDownload = { settingsViewModel.downloadModel(model.id) },
-                                onDelete = {
-                                    modelToDelete = model
-                                    showDeleteDialog = true
+                    item(key = "footer") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // M3 Support Log Button
+                            FilledTonalButton(
+                                onClick = {
+                                    if (uiState.hapticFeedbackEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showPrivacyDialog = true
                                 },
-                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth(0.85f)
+                                    .height(52.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.BugReport,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_generate_log),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            TextButton(onClick = { showLicences = true }) {
+                                Text(
+                                    text = stringResource(R.string.licences_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            Text(
+                                text = uiState.versionName,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium
                             )
-                        }
 
-                        if (uiState.downloadedModelIds.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            SettingsSwitchRow(
-                                text = stringResource(R.string.settings_transcript_mode),
-                                icon = Icons.Default.SpeakerNotesOff,
-                                checked = uiState.transcriptModeEnabled,
-                                onCheckedChange = settingsViewModel::setTranscriptModeEnabled,
-                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Font Size Slider
-                            val fontSizeFormat = stringResource(R.string.font_size_sp_format)
-                            var fontSizeValue by remember(uiState.transcriptionFontSize) { mutableFloatStateOf(uiState.transcriptionFontSize) }
-                            SettingsSliderRow(
-                                icon = Icons.Default.FormatSize,
-                                label = stringResource(R.string.settings_font_size),
-                                value = fontSizeValue,
-                                onValueChange = { fontSizeValue = it },
-                                onValueChangeFinished = { settingsViewModel.setTranscriptionFontSize(fontSizeValue) },
-                                valueRange = 14f..48f,
-                                valueLabel = { fontSizeFormat.format(it.toInt()) },
-                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                                step = 2f,
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Thread Count Slider
-                            SettingsSliderRow(
-                                icon = Icons.Default.Memory,
-                                label = stringResource(R.string.settings_cpu_threads),
-                                value = uiState.sttThreads.toFloat(),
-                                onValueChange = { settingsViewModel.setSttThreads(it.toInt()) },
-                                onValueChangeFinished = {},
-                                valueRange = 1f..8f,
-                                valueLabel = { "${it.toInt()}" },
-                                hapticFeedbackEnabled = uiState.hapticFeedbackEnabled,
-                                step = 1f,
-                                modifier = Modifier.padding(vertical = 8.dp),
-                            )
+                            Spacer(modifier = Modifier.height(140.dp))
                         }
                     }
-
-                    // Section: Development. Only debug builds have it: the code and its text live in
-                    // src/debug, and other builds get an empty stand-in from src/nonDebug.
-                    DevelopmentSettings(uiState = uiState, settingsViewModel = settingsViewModel)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // M3 Support Log Button
-                    FilledTonalButton(
-                        onClick = {
-                            if (uiState.hapticFeedbackEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            showPrivacyDialog = true
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth(0.85f)
-                            .height(52.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.BugReport,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.settings_generate_log),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    TextButton(onClick = { showLicences = true }) {
-                        Text(
-                            text = stringResource(R.string.licences_title),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Text(
-                        text = uiState.versionName,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(140.dp))
                 }
             }
 

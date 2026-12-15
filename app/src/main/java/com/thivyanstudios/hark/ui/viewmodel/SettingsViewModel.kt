@@ -208,7 +208,11 @@ class SettingsViewModel @Inject constructor(
     fun downloadModel(modelId: String) {
         val model = sttModelManager.availableModels.find { it.id == modelId } ?: return
         viewModelScope.launch {
-            sttModelManager.downloadModel(model)
+            // Say so when it fails (most often no internet). Otherwise the progress bar just
+            // vanishes and the button looks as if the tap was ignored.
+            if (!sttModelManager.downloadModel(model)) {
+                audioEngine.sendError(application.getString(R.string.error_model_download_failed))
+            }
         }
     }
 

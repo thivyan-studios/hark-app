@@ -96,7 +96,10 @@ fun SherpaModelItem(
 
         if (isDownloaded) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!model.isAsset && !isSelected) {
+                // Shown for the selected model too: there's only one captions model, and it's
+                // always the selected one, so hiding it there meant it could never be deleted.
+                // Deleting asks first (the dialog in SettingsScreen).
+                if (!model.isAsset) {
                     IconButton(
                         onClick = {
                             if (hapticFeedbackEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
