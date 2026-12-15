@@ -19,7 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
-# Sherpa-ONNX (speech recognition and punctuation). Its native code reads the Kotlin config
-# classes' fields by name (encoder, tokens, cnnBilstm...), and the library ships no keep rules
+# Sherpa-ONNX (speech recognition). Its native code reads the Kotlin config
+# classes' fields by name (encoder, tokens...), and the library ships no keep rules
 # of its own. Renaming them would stop captions loading in shrunk builds.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
