@@ -11,7 +11,7 @@ HARK provides live continuous transcription of spoken audio directly on-device w
 ### Key Capabilities
 - **100% On-Device & Private**: No audio data or transcripts leave the phone.
 - **Low Latency Streaming**: Powered by **Sherpa-ONNX** with Zipformer streaming transducer models.
-- **Continuous Endpointing**: Automatic sentence segmentation and real-time caption updates.
+- **Continuous Endpointing**: Speech is split into phrases at each pause, with real-time caption updates.
 
 ---
 
@@ -29,7 +29,7 @@ flowchart TD
     READY -- "no" --> RESULT["getResult"]
     RESULT --> PARTIAL["Show partial text"]
     RESULT --> EP{"isEndpoint?"}
-    EP -- "yes" --> FINAL["Add finished sentence,<br/>then reset"]
+    EP -- "yes" --> FINAL["Add finished phrase,<br/>then reset"]
     PARTIAL --> UI["TranscribeScreen"]
     FINAL --> UI
     UI -- "stop or Clear" --> DB[("Saved to History<br/>Room")]
@@ -104,8 +104,8 @@ config.endpointConfig.rule2.minTrailingSilence = 0.8f  // Short silence threshol
 1. **Buffer Polling**: Every 30 ms, the service calls `audioEngine.readTranscriptionData(audioBuffer)` to pull up to 3200 PCM float samples (100 ms chunks) from the C++ FIFO.
 2. **Resampling & Feature Extraction**: The PCM float array is passed into `sherpaStream.acceptWaveform(activeSamples, sampleRate = audioEngine.getTranscriptionSampleRate())`, the rate the mic is really delivering. Sherpa resamples it (e.g. from 48 kHz) to the 16 kHz the model expects.
 3. **Beam Search Decoding**: While `recognizer.isReady(sherpaStream)` returns true, `recognizer.decode(sherpaStream)` processes frame batches.
-4. **Partial Result Updates**: `recognizer.getResult(sherpaStream)` updates the `_transcription` StateFlow for real-time feedback on screen. `TranscriptFormatter` turns the model's upper-case words into normal sentence casing.
-5. **Endpoint Detection**: When `recognizer.isEndpoint(sherpaStream)` detects trailing silence (0.8s - 1.5s), the sentence is finalized into `fullTranscript` and `recognizer.reset(sherpaStream)` clears decoder memory for the next sentence.
+4. **Partial Result Updates**: `recognizer.getResult(sherpaStream)` updates the `_transcription` StateFlow for real-time feedback on screen. The text is shown exactly as the model outputs it, lower-cased: no punctuation or capitals are added.
+5. **Endpoint Detection**: When `recognizer.isEndpoint(sherpaStream)` detects trailing silence (0.8s - 1.5s), the phrase is kept in `finishedPhrases` and `recognizer.reset(sherpaStream)` clears decoder memory for the next phrase.
 
 ---
 

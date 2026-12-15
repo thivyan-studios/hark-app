@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Hark"
 include(":app")
+// Generates the Baseline Profile that makes HARK fast from its first launch (see its README)
+include(":baselineprofile")

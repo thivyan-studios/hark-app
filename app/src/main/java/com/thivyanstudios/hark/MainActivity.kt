@@ -1,8 +1,5 @@
 package com.thivyanstudios.hark
 
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
-import androidx.lifecycle.lifecycleScope
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -43,13 +40,15 @@ class MainActivity : ComponentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
 
     private lateinit var permissionManager: PermissionManager
-    private var hasRequestedBatteryOptimization = false
 
-    private fun checkAndRequestBatteryOptimization() {
-        if (hasRequestedBatteryOptimization) return
+    /**
+     * Asks once ever, the first time streaming starts, to let HARK keep running in the
+     * background, since that's when it matters. Afterwards it's only offered in Settings.
+     */
+    private fun askForBatteryExemptionOnce() {
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-        if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
-            hasRequestedBatteryOptimization = true
+        if (powerManager.isIgnoringBatteryOptimizations(packageName)) return
+        if (permissionManager.firstTimeFor(PermissionManager.KEY_ASKED_FOR_BATTERY)) {
             requestBatteryOptimizationExemption()
         }
     }
@@ -83,22 +82,29 @@ class MainActivity : ComponentActivity() {
         
         enableEdgeToEdge()
 
+        // Nothing is asked for at launch: the mic button asks for what streaming needs when
+        // it's tapped (see toggleStreaming)
         permissionManager = PermissionManager(
             this,
             registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
                 HarkLog.i("MainActivity", "Permission result: $permissions")
-                permissionManager.handlePermissionsResult(permissions)
-                mainViewModel.setPermissionsHandled(true)
-                checkAndRequestBatteryOptimization()
+                val promptBlocked = permissionManager.wasPromptBlocked()
+                when {
+                    permissionManager.hasStreamingPermissions() -> {
+                        mainViewModel.setPermissionsHandled(true)
+                        // They tapped the mic to start, so start rather than make them tap again
+                        startStreaming()
+                    }
+                    // Android didn't show its prompt (declined twice before), so send them to
+                    // where the permissions can still be allowed
+                    promptBlocked -> {
+                        mainViewModel.showPermissionsRequiredMessage(getString(R.string.permissions_open_settings))
+                        openAppSettings()
+                    }
+                    else -> mainViewModel.showPermissionsRequiredMessage(getString(R.string.permissions_required))
+                }
             }
-        ) { mainViewModel.showPermissionsRequiredMessage(getString(R.string.permissions_required)) }
-
-        // On a brand-new install the welcome guide comes first; the permission prompts follow
-        // when it's finished (see onOnboardingFinished), instead of popping up over it
-        lifecycleScope.launch {
-            val state = mainViewModel.uiState.first { !it.isLoading }
-            if (!state.showOnboarding) startPermissionFlow()
-        }
+        )
 
         setContent {
             val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
@@ -137,18 +143,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startPermissionFlow() {
-        if (permissionManager.hasPermissions()) {
-            mainViewModel.setPermissionsHandled(true)
-            checkAndRequestBatteryOptimization()
-        } else {
-            permissionManager.requestPermissions()
-        }
-    }
-
     private fun onOnboardingFinished() {
         mainViewModel.completeOnboarding()
-        startPermissionFlow()
+    }
+
+    /** HARK's page in system Settings, where permissions Android won't ask for again are allowed. */
+    private fun openAppSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        )
     }
 
     private fun requestBatteryOptimizationExemption() {
@@ -177,12 +180,22 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleStreaming() {
         HarkLog.i("MainActivity", "Toggle streaming button clicked")
-        if (permissionManager.hasPermissions()) {
-            audioServiceManager.startService() // Ensure service is started
-            @SuppressLint("MissingPermission")
-            mainViewModel.toggleStreaming(getString(R.string.connect_hearing_system_first))
-        } else {
-            permissionManager.requestPermissions()
+        when {
+            // Stopping never needs permissions
+            mainViewModel.uiState.value.isStreaming -> startOrStopStreaming()
+            permissionManager.hasStreamingPermissions() -> startStreaming()
+            else -> permissionManager.requestStreamingPermissions()
         }
+    }
+
+    private fun startStreaming() {
+        startOrStopStreaming()
+        askForBatteryExemptionOnce()
+    }
+
+    @SuppressLint("MissingPermission") // only called once the streaming permissions are granted
+    private fun startOrStopStreaming() {
+        audioServiceManager.startService() // Ensure service is started
+        mainViewModel.toggleStreaming(getString(R.string.connect_hearing_system_first))
     }
 }

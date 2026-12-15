@@ -1,23 +1,24 @@
 <resources>
     <string name="app_name">HARK</string>
-    <string name="version_text">Developed by Thivyan Pillay (%1$s v%2$s)</string>
-    <string name="connect_hearing_system_first">Connect your hearing system first.</string>
-    <string name="permissions_required">Permissions are required to stream audio.</string>
+    <string name="version_text">Made by Thivyan Pillay · v%2$s (%1$s)</string>
+    <string name="connect_hearing_system_first">Connect your hearing aids or headphones first.</string>
+    <string name="permissions_required">HARK needs these permissions to stream to your hearing aids.</string>
+    <string name="permissions_open_settings">To stream, allow HARK\'s permissions in Settings.</string>
 
     <!-- Settings Screen -->
-    <string name="settings_haptic_feedback">Haptic Feedback</string>
-    <string name="settings_keep_screen_on">Keep Screen On</string>
-    <string name="settings_glass_translucency">Glass Translucency</string>
-    <string name="settings_enable_bluetooth_headset_support">Enable Bluetooth Headset Support</string>
-    <string name="settings_microphone_gain">Microphone Gain</string>
+    <string name="settings_haptic_feedback">Haptic feedback</string>
+    <string name="settings_keep_screen_on">Keep screen on</string>
+    <string name="settings_glass_translucency">Glass translucency</string>
+    <string name="settings_enable_bluetooth_headset_support">Use other headphones too</string>
+    <string name="settings_microphone_gain">Microphone volume</string>
     <string name="gain_db_format">%1$s dB</string>
-    <string name="settings_noise_suppression">Noise Suppression</string>
-    <string name="settings_dynamics_processing">Dynamics Processing (Compressor)</string>
-    <string name="settings_treble_boost">Speech Clarity (Treble Boost)</string>
-    <string name="settings_generate_log">Generate log</string>
-    <string name="settings_transcript_mode">Transcript Mode (No Audio Output)</string>
-    <string name="privacy_policy_title">Privacy &amp; Logs</string>
-    <string name="privacy_policy_content">HARK logs technical diagnostics locally to optimize performance. These logs stay on your device, contain no audio or personal data, and are cleared when the app restarts. They are only shared if you manually choose to send them for support.</string>
+    <string name="settings_noise_suppression">Reduce background noise</string>
+    <string name="settings_dynamics_processing">Soften sudden loud sounds</string>
+    <string name="settings_treble_boost">Make speech clearer</string>
+    <string name="settings_generate_log">Share diagnostic log</string>
+    <string name="settings_transcript_mode">Captions only (no sound)</string>
+    <string name="privacy_policy_title">Privacy and logs</string>
+    <string name="privacy_policy_content">HARK keeps a technical log on your phone to help fix problems. It never contains audio or anything that was said, and a fresh one starts each time HARK opens. It only leaves your phone if you choose to share it for support.</string>
     <string name="accept">Accept</string>
     <string name="cancel">Cancel</string>
 
@@ -28,24 +29,25 @@
     <string name="nav_settings">Settings</string>
 
     <!-- Transcribe Screen -->
-    <string name="transcribe_empty_text">Waiting for speech...</string>
-    <string name="transcribe_mic_off">Turn on microphone to transcribe</string>
+    <string name="transcribe_empty_text">Waiting for speech…</string>
+    <string name="transcribe_mic_off">Turn on the mic to see captions</string>
 
     <!-- Home Screen -->
-    <string name="cd_stream_button">Button to stream</string>
+    <string name="cd_stream_start">Start streaming</string>
+    <string name="cd_stream_stop">Stop streaming</string>
 
     <!-- Service Notification -->
-    <string name="notification_channel_name">HARK Audio Streaming</string>
-    <string name="notification_channel_description">Notification for ongoing audio streaming</string>
+    <string name="notification_channel_name">Streaming</string>
+    <string name="notification_channel_description">Shows while HARK is streaming, with a button to stop</string>
     <string name="notification_title">HARK is running</string>
     <string name="notification_text">Streaming live audio</string>
     <string name="notification_action_stop">Stop</string>
 
     <!-- History Screen -->
     <string name="history_title">History</string>
-    <string name="history_delete_all_title">Clear History?</string>
-    <string name="history_delete_all_message">This will permanently delete all saved transcriptions.</string>
-    <string name="history_delete_all_confirm">Delete All</string>
+    <string name="history_delete_all_title">Clear history?</string>
+    <string name="history_delete_all_message">This permanently deletes all saved transcripts.</string>
+    <string name="history_delete_all_confirm">Delete all</string>
     <string name="history_empty">No history yet</string>
     <string name="history_search">Search</string>
     <string name="history_search_close">Close search</string>
@@ -61,16 +63,16 @@
     <string name="cd_delete_all_history">Delete all</string>
 
     <!-- ViewModel -->
-    <string name="version_not_found">Developed by Thivyan Pillay (Version not found)</string>
-    <string name="noise_suppression_not_available">Noise suppression is not available on this device.</string>
-    <string name="dynamics_processing_not_available">Dynamics Processing is not available on this device.</string>
-    <string name="share_transcription_title">Share Transcription</string>
-    <string name="settings_font_size">Transcription Font Size</string>
-    <string name="model_delete_title">Delete Model</string>
-    <string name="model_delete_message">Are you sure you want to delete the %1$s model? You will need to download it again to use it.</string>
+    <string name="version_not_found">Made by Thivyan Pillay</string>
+    <string name="noise_suppression_not_available">Background noise reduction isn\'t available on this phone.</string>
+    <string name="dynamics_processing_not_available">Softening loud sounds isn\'t available on this phone.</string>
+    <string name="share_transcription_title">Share transcript</string>
+    <string name="settings_font_size">Caption text size</string>
+    <string name="model_delete_title">Delete live captions?</string>
+    <string name="model_delete_message">This removes the %1$s captions from your phone. You\'ll need to download them again to use live captions.</string>
     <string name="delete">Delete</string>
 
-    <string name="gain_loud_warning">High gain may distort or be uncomfortably loud</string>
+    <string name="gain_loud_warning">High volume may distort or be uncomfortably loud</string>
 
     <!-- Shared actions -->
     <string name="action_copy">Copy</string>
@@ -87,11 +89,11 @@
     <string name="home_status_streaming">Streaming</string>
     <string name="home_hint_start">Tap the mic to start</string>
     <string name="home_hint_stop">Tap the mic to stop</string>
-    <string name="home_stt_running">Sherpa-ONNX is running</string>
+    <string name="home_stt_running">Live captions are on</string>
 
     <!-- Transcribe Screen (more) -->
-    <string name="transcribe_title">Live Transcription</string>
-    <string name="transcribe_hint_speak">Speak clearly to begin real-time transcription</string>
+    <string name="transcribe_title">Live captions</string>
+    <string name="transcribe_hint_speak">Captions appear here as people speak</string>
     <string name="transcribe_hint_start_on_stream">Tap the mic on Stream to start</string>
 
     <!-- History editor -->
@@ -99,53 +101,53 @@
 
     <!-- Settings Screen (more) -->
     <string name="settings_title">Settings</string>
-    <string name="settings_section_experience">Experience</string>
-    <string name="settings_section_audio_engine">Audio Engine</string>
-    <string name="settings_section_connectivity">Connectivity</string>
-    <string name="settings_section_stt_engine">Sherpa-ONNX STT Engine</string>
-    <string name="settings_disable_battery_optimization">Disable Battery Optimization</string>
-    <string name="settings_transcription_models">Transcription Models</string>
-    <string name="settings_cpu_threads">CPU Threads</string>
+    <string name="settings_section_experience">General</string>
+    <string name="settings_section_audio_engine">Sound</string>
+    <string name="settings_section_connectivity">Connection</string>
+    <string name="settings_section_stt_engine">Live captions</string>
+    <string name="settings_disable_battery_optimization">Keep running in the background</string>
+    <string name="settings_transcription_models">Language</string>
+    <string name="settings_cpu_threads">Processor cores</string>
     <string name="font_size_sp_format">%1$d sp</string>
-    <string name="share_log_title">Share Hark Log</string>
+    <string name="share_log_title">Share HARK log</string>
 
     <!-- Transcription models -->
-    <string name="model_zipformer_en_name">Streaming Zipformer (English)</string>
-    <string name="model_zipformer_en_description">High-speed, real-time English transcription. Best for hearing aid use.</string>
-    <string name="cd_delete_model">Delete model</string>
-    <string name="cd_download_model">Download model</string>
-    <string name="cd_model_selected">Selected</string>
-    <string name="cd_switch_model">Switch to this model</string>
+    <string name="model_zipformer_en_name">English</string>
+    <string name="model_zipformer_en_description">Fast English captions that work offline.</string>
+    <string name="cd_delete_model">Delete captions</string>
+    <string name="cd_download_model">Download captions</string>
+    <string name="cd_model_selected">In use</string>
+    <string name="cd_switch_model">Use this language</string>
 
     <!-- Errors -->
-    <string name="error_stt_init_failed">STT Engine failed to initialize</string>
+    <string name="error_stt_init_failed">Live captions couldn\'t start. Try again, or delete and download them again in Settings.</string>
     <string name="error_model_download_failed">Couldn\'t download live captions. Check your internet connection and try again.</string>
-    <string name="error_audio_engine_fallback">High-performance audio engine unavailable. Using basic audio; live captions are off.</string>
+    <string name="error_audio_engine_fallback">HARK is using basic audio on this phone, so live captions are off.</string>
 
     <!-- First-launch welcome guide -->
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_back">Back</string>
     <string name="onboarding_next">Next</string>
-    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_get_started">Get started</string>
     <string name="onboarding_welcome_title">Welcome to HARK</string>
     <string name="onboarding_welcome_body">HARK turns your phone into a microphone for your hearing aids. Put it near the person you want to hear, tap the mic, and their voice streams straight to your ears.</string>
-    <string name="onboarding_connect_title">Connect Your Hearing Aids</string>
+    <string name="onboarding_connect_title">Connect your hearing aids</string>
     <string name="onboarding_connect_body">Pair your hearing aids in your phone\'s Bluetooth settings first. HARK streams to them as soon as they\'re connected.</string>
-    <string name="onboarding_headsets_switch">Use Other Headphones Too</string>
+    <string name="onboarding_headsets_switch">Use other headphones too</string>
     <string name="onboarding_headsets_hint">Bluetooth, wired or USB headphones and earbuds. You can change this later in Settings.</string>
-    <string name="onboarding_captions_title">Live Captions</string>
+    <string name="onboarding_captions_title">Live captions</string>
     <string name="onboarding_captions_body">HARK can also show what\'s being said as text. It all happens on your phone, so nothing you hear is ever uploaded. Captions need a one-time download of about %1$d MB, best done on Wi-Fi.</string>
-    <string name="onboarding_captions_download">Download Captions</string>
+    <string name="onboarding_captions_download">Download captions</string>
     <string name="onboarding_captions_downloading">Downloading… %1$d%%</string>
     <string name="onboarding_captions_ready">Captions are ready</string>
     <string name="onboarding_captions_later">You can also do this later in Settings.</string>
 
     <!-- Top of Settings, while no captions model is installed -->
-    <string name="settings_get_captions_title">Get Live Captions</string>
+    <string name="settings_get_captions_title">Get live captions</string>
     <string name="settings_get_captions_body">Tap to download them (about %1$d MB)</string>
 
     <!-- Open source licences -->
-    <string name="licences_title">Open Source Licences</string>
+    <string name="licences_title">Open source licences</string>
     <string name="licences_close">Close</string>
     <string name="licences_intro">HARK is built with these open source projects. Tap one to read its licence.</string>
 </resources>

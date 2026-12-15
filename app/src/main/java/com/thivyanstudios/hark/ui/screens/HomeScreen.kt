@@ -184,7 +184,10 @@ fun HomeScreen(
                     } else {
                         painterResource(id = R.drawable.ic_mic_off)
                     },
-                    contentDescription = stringResource(R.string.cd_stream_button),
+                    // Says what a tap will do, so TalkBack users know whether it's streaming
+                    contentDescription = stringResource(
+                        if (isStreaming) R.string.cd_stream_stop else R.string.cd_stream_start
+                    ),
                     modifier = Modifier.size(76.dp),
                     // Colour comes from the button, so the icon stays visible at any glass setting
                     colorFilter = ColorFilter.tint(LocalContentColor.current),

@@ -3,6 +3,7 @@
 import java.util.Properties
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.FilterConfiguration
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 
 plugins {
     alias(libs.plugins.android.application)
@@ -11,6 +12,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.androidx.room)
     alias(libs.plugins.aboutlibraries)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // Read version properties
@@ -130,11 +132,6 @@ configure<ApplicationExtension> {
                 resources.srcDirs("src/debug/asanResources")
             }
         }
-        // Debug-only screens (Settings → Development) live in src/debug; every other build gets
-        // the empty stand-ins in src/nonDebug, so none of that code or text ships
-        listOf("release", "profiling", "beta").forEach { buildType ->
-            getByName(buildType).kotlin.directories.add("src/nonDebug/java")
-        }
     }
 
     compileOptions {
@@ -160,8 +157,41 @@ configure<ApplicationExtension> {
     }
 }
 
+// Debug-only screens (Settings → Development) live in src/debug; every other build gets the
+// empty stand-ins in src/nonDebug, so none of that code or text ships. Done per variant so it
+// also covers the build types the Baseline Profile plugin adds (nonMinifiedRelease and so on).
+configure<ApplicationAndroidComponentsExtension> {
+    onVariants { variant ->
+        if (variant.buildType != "debug") {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/nonDebug/java")
+        }
+    }
+}
+
+// Baseline Profile: a list of the code HARK runs at launch and on each tab, compiled ahead of
+// time when the app is installed, so the first launch and the first visit to each tab aren't
+// slowed by code running uncompiled. One profile, in src/main, used by every build type.
+// To regenerate it (phone connected, about 5 minutes):
+//   ./gradlew :app:generateBaselineProfile
+// It's recorded from the profiling build: that's signed with the debug key and installs as its
+// own app, so it never replaces (or clears) the HARK already on the phone. Release builds have
+// no signing set up here, so they couldn't be installed to record from anyway.
+baselineProfile {
+    // Only when asked to: not on every release build
+    automaticGenerationDuringBuild = false
+    variants {
+        create("profiling") {
+            from(project(":baselineprofile"))
+            // Saved to src/main, so every build type uses it
+            mergeIntoMain = true
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
+    // Installs the Baseline Profile on phones that didn't get the app from the Play Store
+    implementation(libs.androidx.profileinstaller)
     // AppCompat is needed for Theme.Material3.DayNight.NoActionBar
     implementation(libs.androidx.appcompat)
     // Material is needed for Material3 themes in XML

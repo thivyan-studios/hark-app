@@ -19,7 +19,7 @@ Designed to replace expensive proprietary "table mic" hardware accessories, HARK
   - **Bi-quad High-Shelf Treble Boost** (+8dB @ 3kHz) to enhance consonant clarity for high-frequency hearing loss.
   - **Soft-Knee Dynamic Range Limiter & Compressor**, on by default, to stop sudden loud noises from hurting ears.
   - **Hardware Noise Suppression** integration.
-- **100% Offline Real-Time Transcription**: Powered by **Sherpa-ONNX** with a quantised (int8) Zipformer streaming model. Captions get their own automatic level control and are shown as proper sentences. No cloud APIs, zero network latency, complete privacy.
+- **100% Offline Real-Time Transcription**: Powered by **Sherpa-ONNX** with a quantised (int8) Zipformer streaming model. Captions get their own automatic level control and are shown as the model hears them, in plain lower-case words. No cloud APIs, zero network latency, complete privacy.
 - **Transcript-Only Mode**: Option to mute audio relay while keeping live captions running for quiet environments.
 - **Modern Material 3 UI**: Jetpack Compose interface in a liquid glass style, with a side-by-side tablet layout, adjustable caption font size, dark/light themes, and saved, editable transcript history.
 - **Fault Tolerant**: Automatic background stream recovery on audio route changes or screen-off events.
@@ -96,6 +96,7 @@ hark-app/
 │       ├── service/                # Foreground Service & Audio Device Routing
 │       ├── ui/                     # Jetpack Compose Screens & ViewModels
 │       └── util/                   # Loggers, Permissions, System Utilities
+├── baselineprofile/                # Records the Baseline Profile (./gradlew :app:generateBaselineProfile)
 ├── docs/                           # Detailed Technical Documentation
 │   ├── ARCHITECTURE.md
 │   ├── AUDIO_ENGINE.md
