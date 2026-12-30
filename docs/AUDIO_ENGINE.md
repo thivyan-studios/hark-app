@@ -14,6 +14,7 @@ The core audio engine ([hark_audio_engine.cpp](../app/src/main/cpp/hark_audio_en
 - **Thread safety**: Lock-free parameter updates using C++ atomics (`std::atomic`).
 - **Matched sample rates**: input and output open at the same rate (usually 48 kHz), with Oboe resampling if the hardware differs, so the hearing path never drifts.
 - **Speech-tuned mic**: input uses the `VoiceRecognition` preset, which skips the phone's call processing and gives cleaner speech.
+- **Always the phone's mic**: when a wired or USB headset with its own mic is plugged in, HARK still records from the phone, since that's what sits near the person speaking. Separate USB microphones are used as normal.
 
 ---
 

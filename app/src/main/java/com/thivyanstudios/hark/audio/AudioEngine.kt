@@ -2,6 +2,7 @@ package com.thivyanstudios.hark.audio
 
 import com.thivyanstudios.hark.R
 import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.NoiseSuppressor
 import com.thivyanstudios.hark.audio.model.AudioEngineEvent
@@ -84,6 +85,7 @@ class AudioEngine @Inject constructor(
 
         val sampleRate = getOptimalSampleRate()
         val framesPerBurst = getOptimalFramesPerBurst()
+        val phoneMic = phoneMicIfHeadsetHasMic()
 
         _isStreaming.value = true
         
@@ -93,7 +95,7 @@ class AudioEngine @Inject constructor(
                 // A freshly created native engine starts with every option off, so push
                 // the current settings before audio begins flowing.
                 applyConfigToNative(nativeHandle)
-                success = nativeStart(nativeHandle, sampleRate, framesPerBurst)
+                success = nativeStart(nativeHandle, sampleRate, framesPerBurst, phoneMic?.id ?: 0)
                 if (success) {
                     val sessionId = nativeGetSessionId(nativeHandle)
                     if (sessionId != -1) {
@@ -112,8 +114,31 @@ class AudioEngine @Inject constructor(
             HarkLog.w(TAG, "Falling back to Java/Kotlin audio engine")
             // The fallback only relays audio; it has no transcription feed, so say so
             sendError(context.getString(R.string.error_audio_engine_fallback))
-            streamManager.start(currentConfig, getOptimalSampleRate())
+            streamManager.start(currentConfig, getOptimalSampleRate(), phoneMic)
         }
+    }
+
+    /**
+     * The phone's own mic, if a wired or USB headset with a mic is plugged in; otherwise null,
+     * which leaves the choice to Android.
+     *
+     * Android switches recording to a headset's mic as soon as it's plugged in. HARK is meant to
+     * pick up whoever is near the phone, and some headset mics deliver only silence, so nothing
+     * was heard at all (issue 14). Separate USB microphones are left alone: anyone who plugs one
+     * in wants it used.
+     */
+    private fun phoneMicIfHeadsetHasMic(): AudioDeviceInfo? {
+        val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+        val headsetHasMic = inputs.any {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        }
+        if (!headsetHasMic) return null
+
+        // Phones often list a second mic on the back; "bottom" is the main one
+        val phoneMics = inputs.filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+        val mic = phoneMics.firstOrNull { it.address == "bottom" } ?: phoneMics.firstOrNull()
+        HarkLog.i(TAG, "Headset with a mic is plugged in, recording from the phone's mic: ${mic?.id}")
+        return mic
     }
 
     fun getOptimalSampleRate(): Int {
@@ -270,7 +295,7 @@ class AudioEngine @Inject constructor(
     // --- Native Definitions ---
 
     private external fun nativeCreate(): Long
-    private external fun nativeStart(handle: Long, sampleRate: Int, framesPerBurst: Int): Boolean
+    private external fun nativeStart(handle: Long, sampleRate: Int, framesPerBurst: Int, inputDeviceId: Int): Boolean
     private external fun nativeStop(handle: Long)
     private external fun nativeSetMicrophoneGain(handle: Long, gain: Float)
     private external fun nativeSetNoiseSuppressionEnabled(handle: Long, enabled: Boolean)

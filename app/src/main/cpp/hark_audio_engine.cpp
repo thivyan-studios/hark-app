@@ -13,13 +13,14 @@ HarkAudioEngine::~HarkAudioEngine() {
     stop();
 }
 
-bool HarkAudioEngine::start(int32_t sampleRate, int32_t framesPerBurst) {
+bool HarkAudioEngine::start(int32_t sampleRate, int32_t framesPerBurst, int32_t inputDeviceId) {
     mShouldBeStreaming.store(false, std::memory_order_release);
     joinRestartThread();
 
     std::lock_guard<std::mutex> lock(mStreamLock);
     mSampleRate = sampleRate;
     mFramesPerBurst = framesPerBurst;
+    mInputDeviceId = inputDeviceId;
 
     bool success = openStreamsLocked();
     mShouldBeStreaming.store(success, std::memory_order_release);
@@ -66,10 +67,18 @@ bool HarkAudioEngine::openStreamsLocked() {
             // would pitch-shift the hearing-aid audio and garble captions. When the device
             // already runs at this rate (the usual case) no conversion actually happens.
             ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
+            // The phone's own mic while a headset with a mic is plugged in (see AudioEngine.kt)
+            ->setDeviceId(mInputDeviceId)
             ->setDataCallback(this)
             ->setErrorCallback(this);
 
     oboe::Result result = inBuilder.openStream(mInStream);
+    if (result != oboe::Result::OK && mInputDeviceId != oboe::kUnspecified) {
+        __android_log_print(ANDROID_LOG_WARN, TAG, "Could not open mic %d (%s), using Android's choice",
+                mInputDeviceId, oboe::convertToText(result));
+        inBuilder.setDeviceId(oboe::kUnspecified);
+        result = inBuilder.openStream(mInStream);
+    }
     if (result != oboe::Result::OK) {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "Error opening input stream: %s", oboe::convertToText(result));
         return false;
@@ -93,8 +102,9 @@ bool HarkAudioEngine::openStreamsLocked() {
         return false;
     }
 
-    __android_log_print(ANDROID_LOG_INFO, TAG, "Streams open: requested %d Hz, mic %d Hz, output %d Hz",
-            mSampleRate, mInStream->getSampleRate(), mOutStream->getSampleRate());
+    __android_log_print(ANDROID_LOG_INFO, TAG, "Streams open: requested %d Hz, mic %d Hz (device %d), output %d Hz (device %d)",
+            mSampleRate, mInStream->getSampleRate(), mInStream->getDeviceId(),
+            mOutStream->getSampleRate(), mOutStream->getDeviceId());
 
     mOutStream->setBufferSizeInFrames(mFramesPerBurst * 2);
     mInStream->requestStart();

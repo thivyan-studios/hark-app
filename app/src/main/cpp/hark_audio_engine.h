@@ -18,7 +18,8 @@ public:
     HarkAudioEngine();
     ~HarkAudioEngine() override;
 
-    bool start(int32_t sampleRate, int32_t framesPerBurst);
+    /** inputDeviceId: Android's ID of the mic to record from, or 0 to let Android choose. */
+    bool start(int32_t sampleRate, int32_t framesPerBurst, int32_t inputDeviceId);
     void stop();
 
     int32_t readTranscriptionData(float *target, int32_t numFrames);
@@ -92,6 +93,7 @@ private:
     std::thread mRestartThread;
     std::mutex mRestartThreadLock;
     int32_t mFramesPerBurst = 192;
+    int32_t mInputDeviceId = oboe::kUnspecified;
 
     bool openStreamsLocked();
     void restartStreams();

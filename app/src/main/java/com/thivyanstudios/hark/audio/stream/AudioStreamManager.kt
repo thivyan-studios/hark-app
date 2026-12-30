@@ -2,6 +2,7 @@ package com.thivyanstudios.hark.audio.stream
 
 import android.annotation.SuppressLint
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
@@ -30,8 +31,9 @@ class AudioStreamManager(private val audioProcessor: AudioProcessor) {
     @Volatile
     private var sampleRate = 48_000
 
+    /** [preferredMic]: the mic to record from, or null to let Android choose. */
     @SuppressLint("MissingPermission")
-    fun start(config: AudioProcessingConfig, sampleRate: Int) {
+    fun start(config: AudioProcessingConfig, sampleRate: Int, preferredMic: AudioDeviceInfo?) {
         if (isRunning.getAndSet(true)) {
             Log.d(TAG, "start() called but already running")
             return
@@ -45,7 +47,7 @@ class AudioStreamManager(private val audioProcessor: AudioProcessor) {
 
         executor.execute {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            runStreamingLoop(config)
+            runStreamingLoop(config, preferredMic)
         }
     }
 
@@ -89,7 +91,7 @@ class AudioStreamManager(private val audioProcessor: AudioProcessor) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun runStreamingLoop(config: AudioProcessingConfig) {
+    private fun runStreamingLoop(config: AudioProcessingConfig, preferredMic: AudioDeviceInfo?) {
         val channelConfig = AudioFormat.CHANNEL_IN_MONO
         val audioFormat = AudioFormat.ENCODING_PCM_FLOAT
         val bufferSize = AudioRecord.getMinBufferSize(
@@ -108,6 +110,7 @@ class AudioStreamManager(private val audioProcessor: AudioProcessor) {
             // Initialize underlying hardware first
             audioTrack = createAudioTrack(audioFormat, bufferSize)
             audioRecord = createAudioRecord(channelConfig, audioFormat, bufferSize)
+            if (preferredMic != null) audioRecord.preferredDevice = preferredMic
             audioSource = AndroidAudioSource(audioRecord)
             audioSink = AndroidAudioSink(audioTrack)
 

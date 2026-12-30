@@ -10,10 +10,10 @@ Java_com_thivyanstudios_hark_audio_AudioEngine_nativeCreate(JNIEnv *env, jobject
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_com_thivyanstudios_hark_audio_AudioEngine_nativeStart(JNIEnv *env, jobject thiz, jlong handle, jint sample_rate, jint frames_per_burst) {
+Java_com_thivyanstudios_hark_audio_AudioEngine_nativeStart(JNIEnv *env, jobject thiz, jlong handle, jint sample_rate, jint frames_per_burst, jint input_device_id) {
     auto *engine = reinterpret_cast<HarkAudioEngine *>(handle);
     if (engine) {
-        return (jboolean) engine->start(sample_rate, frames_per_burst);
+        return (jboolean) engine->start(sample_rate, frames_per_burst, input_device_id);
     }
     return JNI_FALSE;
 }
