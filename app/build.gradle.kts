@@ -117,6 +117,11 @@ configure<ApplicationExtension> {
     }
 
     packaging {
+        // Sherpa-ONNX's Android library also carries its macOS and Windows builds (~114 MB),
+        // which Android can never load. Its Android libraries come in lib/ and are kept.
+        resources {
+            excludes += "sherpa-onnx/native/**"
+        }
         jniLibs {
             if (enableAsan) {
                 useLegacyPackaging = true

@@ -1,7 +1,5 @@
 package com.thivyanstudios.hark.ui.viewmodel
 
-import android.content.Context
-import android.os.PowerManager
 import app.cash.turbine.test
 import com.thivyanstudios.hark.audio.AudioEngine
 import com.thivyanstudios.hark.data.STTModelManager
@@ -22,7 +20,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import org.mockito.ArgumentMatchers.anyString
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -32,8 +29,6 @@ class MainViewModelTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
     
-    private lateinit var context: Context
-    private lateinit var powerManager: PowerManager
     private lateinit var audioServiceManager: AudioServiceManager
     private lateinit var userPreferencesRepository: UserPreferencesRepository
     private lateinit var transcriptionRepository: TranscriptionRepository
@@ -49,13 +44,6 @@ class MainViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         
-        powerManager = mock {
-            on { isIgnoringBatteryOptimizations(anyString()) } doReturn true
-        }
-        context = mock {
-            on { packageName } doReturn "com.thivyanstudios.hark"
-            on { getSystemService(Context.POWER_SERVICE) } doReturn powerManager
-        }
         audioServiceManager = mock {
             on { service } doReturn serviceFlow
         }
@@ -75,12 +63,12 @@ class MainViewModelTest {
         }
         
         viewModel = MainViewModel(
-            context,
             audioServiceManager,
             userPreferencesRepository,
             transcriptionRepository,
             sttModelManager,
-            audioEngine
+            audioEngine,
+            testDispatcher,
         )
     }
 
@@ -97,7 +85,6 @@ class MainViewModelTest {
             on { this.isStreaming } doReturn MutableStateFlow(isStreaming)
             on { this.hearingAidConnected } doReturn MutableStateFlow(hearingAidConnected)
             on { this.transcription } doReturn MutableStateFlow("")
-            on { this.audioLevel } doReturn MutableStateFlow(0f)
         }
     }
 

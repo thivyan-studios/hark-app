@@ -8,7 +8,6 @@ data class MainUiState(
     val bypassBluetoothChecks: Boolean = false,
     val transcriptModeEnabled: Boolean = false,
     val transcription: String = "",
-    val audioLevel: Float = 0f, // Normalized 0.0 to 1.0
     val isLoading: Boolean = true,
     val isModelAvailable: Boolean = false,
     val history: List<com.thivyanstudios.hark.data.local.TranscriptionEntity> = emptyList(),

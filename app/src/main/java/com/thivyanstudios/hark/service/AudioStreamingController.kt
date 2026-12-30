@@ -10,7 +10,6 @@ interface AudioStreamingController {
     val isStreaming: StateFlow<Boolean>
     val hearingAidConnected: StateFlow<Boolean>
     val transcription: StateFlow<String>
-    val audioLevel: StateFlow<Float>
 
     fun startStreaming()
     fun stopStreaming()

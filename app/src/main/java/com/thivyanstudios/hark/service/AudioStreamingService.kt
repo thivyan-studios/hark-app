@@ -79,9 +79,6 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
     private val _isStreaming = MutableStateFlow(false)
     override val isStreaming = _isStreaming.asStateFlow()
 
-    private val _audioLevel = MutableStateFlow(0f)
-    override val audioLevel = _audioLevel.asStateFlow()
-
     // Read through, as the injected parts don't exist yet when the service object is created
     override val transcription: StateFlow<String> get() = transcriber.transcription
     override val hearingAidConnected: StateFlow<Boolean> get() = devices.connected
@@ -99,7 +96,7 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
     // before a restart's start always finishes first).
     private var lastLifecycleJob: Job? = null
     private var transcriptionJob: Job? = null
-    private var levelMonitoringJob: Job? = null
+    private var levelDiagnosticsJob: Job? = null
 
     private fun launchLifecycle(block: suspend () -> Unit) {
         val previous = lastLifecycleJob
@@ -215,18 +212,16 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
 
     // --- Devices coming and going (HearingDeviceMonitor.Listener) ---
 
-    @SuppressLint("MissingPermission") // checked by hasRequiredPermissions()
     override fun onDevicesAdded() {
-        if (_isStreaming.value && hasRequiredPermissions()) restartStreaming()
+        if (_isStreaming.value && hasRequiredPermissions()) restartAudio()
     }
 
-    @SuppressLint("MissingPermission") // checked by hasRequiredPermissions()
     override fun onDevicesRemoved(streamTargetRemoved: Boolean) {
         if (streamTargetRemoved) {
             HarkLog.i(TAG, "Compatible device removed, stopping streaming")
             stopStreaming()
         } else if (_isStreaming.value && hasRequiredPermissions()) {
-            restartStreaming()
+            restartAudio()
         }
     }
 
@@ -239,12 +234,22 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
 
     // --- Start / stop ---
 
-    @RequiresPermission(allOf = [Manifest.permission.RECORD_AUDIO, Manifest.permission.BLUETOOTH_CONNECT])
-    private fun restartStreaming() {
-        HarkLog.i(TAG, "Restarting streaming")
-        if (_isStreaming.value) {
-            stopStreaming()
-            startStreaming()
+    /**
+     * Reopens the audio streams so they follow the new device, like a call pause and resume.
+     * The session carries on: the captions so far stay on screen, and nothing is saved to
+     * History until streaming actually stops. (Restarting the whole session split one
+     * conversation into several History entries every time a device came or went.)
+     */
+    private fun restartAudio() {
+        // A call has the audio: the engine is already stopped, and resumes on the new device
+        if (pausedByFocusLoss) return
+        HarkLog.i(TAG, "Audio devices changed, reopening the audio streams")
+        launchLifecycle {
+            if (!_isStreaming.value || pausedByFocusLoss) return@launchLifecycle
+            withContext(ioDispatcher) {
+                audioEngine.stop()
+                audioEngine.start()
+            }
         }
     }
 
@@ -273,7 +278,7 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
                     setNormalAudioMode()
                     audioEngine.start()
                 }
-                startLevelMonitoring()
+                if (BuildConfig.DEBUG) startLevelDiagnostics()
                 if (transcriber.prepare() && _isStreaming.value) {
                     transcriptionJob = serviceScope.launch(ioDispatcher) {
                         transcriber.run(keepRunning = { _isStreaming.value })
@@ -301,7 +306,6 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
         resetAudioRouting()
         audioFocus.abandon()
         transcriber.clear()
-        _audioLevel.value = 0f
 
         // Drop the notification straight away so it feels instant...
         leaveForeground()
@@ -312,11 +316,10 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
             leaveForeground()
             // Wait for the loops to exit so the model is never freed mid-decode
             transcriptionJob?.cancelAndJoin()
-            levelMonitoringJob?.cancelAndJoin()
+            levelDiagnosticsJob?.cancelAndJoin()
             transcriptionJob = null
-            levelMonitoringJob = null
+            levelDiagnosticsJob = null
             transcriber.clear()
-            _audioLevel.value = 0f
             withContext(ioDispatcher) { audioEngine.stop() }
             transcriber.release()
         }
@@ -339,7 +342,6 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
     private fun pauseStreaming() {
         if (!_isStreaming.value || pausedByFocusLoss) return
         pausedByFocusLoss = true
-        _audioLevel.value = 0f
         launchLifecycle { withContext(ioDispatcher) { audioEngine.stop() } }
     }
 
@@ -350,7 +352,7 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
         launchLifecycle { withContext(ioDispatcher) { audioEngine.start() } }
     }
 
-    // --- Foreground notification, level meter, routing ---
+    // --- Foreground notification, level diagnostics, routing ---
 
     @SuppressLint("ForegroundServiceType") // declared as "microphone" in the manifest
     private fun enterForeground() {
@@ -372,17 +374,13 @@ class AudioStreamingService : Service(), AudioStreamingController, HearingDevice
         }
     }
 
-    private fun startLevelMonitoring() {
-        levelMonitoringJob = serviceScope.launch(ioDispatcher) {
-            var ticks = 0
+    // Debug builds only: every ~2 s, log how loud the audio reaching Sherpa is (logcat tag
+    // "LevelCheck"). No screen shows a level meter, so release builds don't poll the level.
+    private fun startLevelDiagnostics() {
+        levelDiagnosticsJob = serviceScope.launch(ioDispatcher) {
             while (_isStreaming.value) {
-                _audioLevel.value = audioEngine.getTranscriptionLevel()
-                // Every ~2 s in debug builds, log how loud the audio reaching Sherpa is
-                // (logcat tag "LevelCheck")
-                if (BuildConfig.DEBUG && ++ticks % 40 == 0) {
-                    audioEngine.consumeTranscriptionLevelStats()?.let { HarkLog.d("LevelCheck", it.summary()) }
-                }
-                delay(50L) // 20 fps for a smooth meter
+                delay(2_000L)
+                audioEngine.consumeTranscriptionLevelStats()?.let { HarkLog.d("LevelCheck", it.summary()) }
             }
         }
     }

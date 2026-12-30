@@ -123,7 +123,7 @@ Audio clocks on mobile microphones and Bluetooth output endpoints can drift slig
 - Dedicated 10-second `mTranscriptionFifo` buffer, independent of output streaming.
 - **Automatic level control**: the captions copy is levelled so speech reaches Sherpa at about −25 dBFS (`kAgcTargetRms = 0.056`), whatever the mic's sensitivity. It reacts quickly to louder speech (50 ms attack), relaxes slowly through pauses (3 s release) and never adds more than +45 dB. It is independent of the Microphone Gain slider, so changing hearing-aid volume doesn't change caption accuracy.
 - A hard ceiling of ±1.0 stops a sudden bang from overdriving the recogniser before the level control reacts.
-- Computes a smoothed RMS level (`mTranscriptionLevel`) for the on-screen level meter.
+- Computes a smoothed RMS level (`mTranscriptionLevel`). No screen shows it; debug builds log level statistics for the captions feed every ~2 s (logcat tag `LevelCheck`).
 
 ---
 

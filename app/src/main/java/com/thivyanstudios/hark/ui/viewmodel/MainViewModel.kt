@@ -1,8 +1,6 @@
 package com.thivyanstudios.hark.ui.viewmodel
 
 import android.Manifest
-import android.content.Context
-import android.os.PowerManager
 import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,18 +9,22 @@ import com.thivyanstudios.hark.data.UserPreferencesRepository
 import com.thivyanstudios.hark.data.STTModelManager
 import com.thivyanstudios.hark.service.AudioServiceManager
 import com.thivyanstudios.hark.ui.MainUiState
-import com.thivyanstudios.hark.data.model.UserPreferences
 import com.thivyanstudios.hark.util.Constants
 import com.thivyanstudios.hark.util.HarkLog
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.thivyanstudios.hark.di.IoDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -32,18 +34,17 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val audioServiceManager: AudioServiceManager,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val transcriptionRepository: com.thivyanstudios.hark.data.TranscriptionRepository,
     private val sttModelManager: STTModelManager,
-    private val audioEngine: AudioEngine
+    private val audioEngine: AudioEngine,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val _snackbarChannel = Channel<String>()
     val snackbarEvents = _snackbarChannel.receiveAsFlow()
 
-    private val refreshTrigger = MutableStateFlow(System.currentTimeMillis())
     private val _arePermissionsHandled = MutableStateFlow(false)
 
     init {
@@ -56,87 +57,50 @@ class MainViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
+    // Checked on disk only when a model is downloaded or deleted, not on every UI update
+    private val isModelAvailable: Flow<Boolean> = sttModelManager.modelStoreUpdateTrigger
+        .map { sttModelManager.availableModels.any(sttModelManager::isModelDownloaded) }
+        .distinctUntilChanged()
+        .flowOn(ioDispatcher)
+
+    // Everything that doesn't come from the streaming service
+    private val appState: Flow<MainUiState> = combine(
+        userPreferencesRepository.userPreferencesFlow,
+        transcriptionRepository.allTranscriptions,
+        isModelAvailable,
+        _arePermissionsHandled,
+    ) { prefs, history, modelAvailable, permissionsHandled ->
+        MainUiState(
+            hapticFeedbackEnabled = prefs.hapticFeedbackEnabled,
+            keepScreenOn = prefs.keepScreenOn,
+            bypassBluetoothChecks = prefs.bypassBluetoothChecks,
+            transcriptModeEnabled = prefs.transcriptModeEnabled,
+            isLoading = false,
+            isModelAvailable = modelAvailable,
+            history = history,
+            arePermissionsHandled = permissionsHandled,
+            showOnboarding = !prefs.onboardingCompleted,
+        )
+    }
+
     val uiState: StateFlow<MainUiState> = audioServiceManager.service
         .flatMapLatest { service ->
-            val baseFlows = if (service != null) {
+            if (service == null) {
+                appState
+            } else {
                 combine(
+                    appState,
                     service.isStreaming,
                     service.hearingAidConnected,
                     service.transcription,
-                    service.audioLevel,
-                    userPreferencesRepository.userPreferencesFlow,
-                    transcriptionRepository.allTranscriptions,
-                    sttModelManager.modelStoreUpdateTrigger,
-                    refreshTrigger,
-                    _arePermissionsHandled
-                ) { args ->
-                    val isStreaming = args[0] as Boolean
-                    val hearingAidConnected = args[1] as Boolean
-                    val transcription = args[2] as String
-                    val audioLevel = args[3] as Float
-                    val prefs = args[4] as UserPreferences
-                    @Suppress("UNCHECKED_CAST")
-                    val history = args[5] as List<com.thivyanstudios.hark.data.local.TranscriptionEntity>
-                    // args[6] is modelStoreUpdateTrigger
-                    // args[7] is refreshTrigger
-                    val permissionsHandled = args[8] as Boolean
-
-                    val isModelAvailable = sttModelManager.availableModels.any { 
-                        sttModelManager.isModelDownloaded(it) 
-                    }
-                    
-                    val isBatteryOptimizationIgnored = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-                        .isIgnoringBatteryOptimizations(context.packageName)
-
-                    MainUiState(
+                ) { base, isStreaming, hearingAidConnected, transcription ->
+                    base.copy(
                         isStreaming = isStreaming,
                         hearingAidConnected = hearingAidConnected,
-                        hapticFeedbackEnabled = prefs.hapticFeedbackEnabled,
-                        keepScreenOn = prefs.keepScreenOn,
-                        bypassBluetoothChecks = prefs.bypassBluetoothChecks,
-                        transcriptModeEnabled = prefs.transcriptModeEnabled,
                         transcription = transcription,
-                        audioLevel = audioLevel,
-                        isLoading = false,
-                        isModelAvailable = isModelAvailable,
-                        history = history,
-                        arePermissionsHandled = permissionsHandled,
-                        showOnboarding = !prefs.onboardingCompleted,
-                    )
-                }
-            } else {
-                combine(
-                    userPreferencesRepository.userPreferencesFlow,
-                    transcriptionRepository.allTranscriptions,
-                    sttModelManager.modelStoreUpdateTrigger,
-                    refreshTrigger,
-                    _arePermissionsHandled
-                ) { args ->
-                    val prefs = args[0] as UserPreferences
-                    @Suppress("UNCHECKED_CAST")
-                    val history = args[1] as List<com.thivyanstudios.hark.data.local.TranscriptionEntity>
-                    // args[2] is modelStoreUpdateTrigger
-                    // args[3] is refreshTrigger
-                    val permissionsHandled = args[4] as Boolean
-
-                    val isModelAvailable = sttModelManager.availableModels.any { 
-                        sttModelManager.isModelDownloaded(it)
-                    }
-                    
-                    MainUiState(
-                        hapticFeedbackEnabled = prefs.hapticFeedbackEnabled,
-                        keepScreenOn = prefs.keepScreenOn,
-                        bypassBluetoothChecks = prefs.bypassBluetoothChecks,
-                        transcriptModeEnabled = prefs.transcriptModeEnabled,
-                        isLoading = false,
-                        isModelAvailable = isModelAvailable,
-                        history = history,
-                        arePermissionsHandled = permissionsHandled,
-                        showOnboarding = !prefs.onboardingCompleted,
                     )
                 }
             }
-            baseFlows
         }
         .stateIn(
             scope = viewModelScope,
@@ -221,10 +185,6 @@ class MainViewModel @Inject constructor(
 
     fun setPermissionsHandled(handled: Boolean) {
         _arePermissionsHandled.value = handled
-    }
-
-    fun refreshBatteryStatus() {
-        refreshTrigger.value = System.currentTimeMillis()
     }
 
     private fun <T> kotlinx.coroutines.flow.Flow<T>.launchIn(scope: kotlinx.coroutines.CoroutineScope) {

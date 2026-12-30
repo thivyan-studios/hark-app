@@ -118,3 +118,4 @@ flowchart TD
 - **ASHA (Audio Streaming for Hearing Aids)**: Android's native hearing aid protocol. HARK routes audio as accessibility speech (`USAGE_ASSISTANCE_ACCESSIBILITY`).
 - **Bluetooth Headsets**: Supports A2DP, SCO, wired headsets, and BLE Audio devices when Bluetooth Headset Support is enabled in settings.
 - **Route Changes**: Disconnections or screen-off stream tear-downs are safely caught by Oboe's `onErrorAfterClose`, triggering background automatic retry threads (`restartStreams`).
+- **Devices Coming and Going**: When another audio device connects or disconnects mid-session, `AudioStreamingService` reopens the audio streams so they follow the new routing. The session continues, and the captions so far stay on screen. Streaming stops only when the device HARK streams to is removed.
