@@ -42,8 +42,8 @@ baselineProfile {
     useConnectedDevices = true
 }
 
-// Only the profiling variants: the release one can't be installed (release signing isn't set up
-// here), and would replace the HARK already on the phone if it could
+// Only the profiling variants: the release one would replace (and need the release key for)
+// the HARK already on the phone
 configure<TestAndroidComponentsExtension> {
     beforeVariants { variant ->
         variant.enable = variant.buildType?.contains("profiling", ignoreCase = true) == true

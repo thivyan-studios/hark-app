@@ -30,6 +30,17 @@ val appVersionName: String = versionProperties.getProperty("APP_VERSION_NAME", "
 
 val enableAsan = project.findProperty("enableAsan") == "true"
 
+// Release signing: read from keystore.properties in the project folder, which only exists on
+// your own PC (it's gitignored, so the key and its passwords never reach GitHub). Copy
+// keystore.properties.example to keystore.properties and fill it in. Without it, release
+// builds come out unsigned, which is what CI and other people's machines get.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { load(it) }
+}
+val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+
 // Room writes a snapshot of the History database's layout to app/schemas/ on every build.
 // Commit those files: they're the record of each database version, which Room needs to check
 // (and later test) the migrations that keep people's History when the layout changes.
@@ -55,6 +66,17 @@ configure<ApplicationExtension> {
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     defaultConfig {
@@ -97,6 +119,8 @@ configure<ApplicationExtension> {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // For builds from the MAIN branch
             buildConfigField("String", "BUILD_STATUS", "\"Stable-Release\"")
+            // Signed with your release key when keystore.properties is set up (see the top)
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
         // For judging speed and smoothness: built exactly like release (optimised, not debuggable,
         // which makes Compose far faster than a debug build) but signed with the debug key, so it
@@ -179,8 +203,7 @@ configure<ApplicationAndroidComponentsExtension> {
 // To regenerate it (phone connected, about 5 minutes):
 //   ./gradlew :app:generateBaselineProfile
 // It's recorded from the profiling build: that's signed with the debug key and installs as its
-// own app, so it never replaces (or clears) the HARK already on the phone. Release builds have
-// no signing set up here, so they couldn't be installed to record from anyway.
+// own app, so it never replaces (or clears) the HARK already on the phone.
 baselineProfile {
     // Only when asked to: not on every release build
     automaticGenerationDuringBuild = false
