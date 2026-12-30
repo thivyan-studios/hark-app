@@ -29,8 +29,10 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -124,6 +126,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `disabling developer options forces bypassBluetoothChecks to false`() = runTest {
+        prefsFlow.value = UserPreferences(bypassBluetoothChecks = true)
         whenever(systemSettingsProvider.isDeveloperOptionsEnabled()).thenReturn(false)
         
         SettingsViewModel(
@@ -137,6 +140,24 @@ class SettingsViewModelTest {
         )
         
         verify(userPreferencesRepository).setBypassBluetoothChecks(false)
+    }
+
+    // Saving anything at launch would make a new install skip the welcome guide
+    @Test
+    fun `nothing is saved at launch when bypassBluetoothChecks is already off`() = runTest {
+        whenever(systemSettingsProvider.isDeveloperOptionsEnabled()).thenReturn(false)
+        
+        SettingsViewModel(
+            userPreferencesRepository, 
+            sttModelManager,
+            audioEngine,
+            application, 
+            systemSettingsProvider,
+            transcriptionRepository,
+            testDispatcher
+        )
+        
+        verify(userPreferencesRepository, never()).setBypassBluetoothChecks(any())
     }
 
     @Test

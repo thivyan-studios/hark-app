@@ -119,10 +119,14 @@ class SettingsViewModel @Inject constructor(
         val isEnabled = systemSettingsProvider.isDeveloperOptionsEnabled()
         _isDeveloperOptionsEnabled.value = isEnabled
         
-        // If developer options are disabled, force the bypass check preference to false
+        // If developer options are disabled, switch the bypass check preference off. Only if it's
+        // on: saving anything on a new install makes it look like an existing one, and the
+        // welcome guide is then skipped (see onboardingCompleted in UserPreferencesRepository).
         if (!isEnabled) {
             viewModelScope.launch(ioDispatcher) {
-                userPreferencesRepository.setBypassBluetoothChecks(false)
+                if (userPreferencesRepository.userPreferencesFlow.first().bypassBluetoothChecks) {
+                    userPreferencesRepository.setBypassBluetoothChecks(false)
+                }
             }
         }
     }
